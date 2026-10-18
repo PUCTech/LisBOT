@@ -7,7 +7,7 @@
 | Frontend | Next.js (App Router) |
 | Backend | FastAPI + Pydantic |
 | ORM | SQLAlchemy |
-| Banco de dados | PostgreSQL (Supabase, plano free) |
+| Banco de dados | PostgreSQL (Supabase) |
 | IA | API externa de IA (Gemini via Google AI Studio é a sugestão padrão, free tier) |
 | Containers | Docker + Docker Compose |
 | CI/CD | GitHub Actions |
