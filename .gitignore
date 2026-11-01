@@ -1,0 +1,21 @@
+#VS code & Runner garbage
+.vscode/
+output/
+
+#Virtual environment and variables
+.env
+.env.*
+!.env.example
+!.env.template
+venv/
+.venv/
+env/
+ENV/
+
+#Local database
+*.db
+*.sqlite
+*.sqlite3
+
+#Pytest
+.pytest_cache/
