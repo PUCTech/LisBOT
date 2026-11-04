@@ -7,3 +7,4 @@ class Conversation(BaseModel):
     user_id: int
     archived: bool = False
     title: str
+    messages_count: int = 0
