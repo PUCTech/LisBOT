@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 import re
 
-login_pattern = re.compile(r"[a-z0-9_.@]{8,20}")
+LOGIN_PATTERN = re.compile(r"[a-z0-9_.@]{8,20}")
 
 class User(BaseModel):
     model_config = ConfigDict(validate_assignment=True)
