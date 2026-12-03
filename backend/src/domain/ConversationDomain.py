@@ -7,4 +7,6 @@ class Conversation(BaseModel):
     user_id: int
     archived: bool = False
     title: str
-    messages_count: int = 0
+    @property
+    def messages_count(self) -> int:
+        return len(self.messages)
