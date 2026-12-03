@@ -4,6 +4,8 @@ from src.models.ConversationModel import ConversationModel
 from src.models.MessageModel import MessageModel
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
+from sqlalchemy import func
+
 
 class ChatRepo:
 
@@ -72,6 +74,37 @@ class ChatRepo:
                 archived=conversation_model.archived,
                 messages=messages
             )
+
+    def add_interaction(self, conversation_id: int, interaction: Interaction):
+        with SessionLocal.begin() as db:
+            conversation = db.get(ConversationModel, conversation_id)
+
+            if conversation is None:
+                raise ValueError("Conversation not found.")
+            last_position = (
+                db.query(func.max(MessageModel.position))
+                .filter(MessageModel.conversation_id == conversation_id)
+                .scalar()
+            )
+
+            next_position = 0 if last_position is None else last_position + 1
+            question_model = MessageModel(
+                conversation_id=conversation_id,
+                position=next_position,
+                content=interaction.question.content,
+                role=str(interaction.question.role.value)
+            )
+
+            db.add(question_model)
+            if interaction.answer is not None:
+                answer_model = MessageModel(
+                    conversation_id=conversation_id,
+                    position=next_position + 1,
+                    content=interaction.answer.content,
+                    role=str(interaction.answer.role.value)
+                )
+
+                db.add(answer_model)
 
     def close(self):
         self.db.close()
