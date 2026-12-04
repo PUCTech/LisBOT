@@ -74,6 +74,33 @@ def test_add_interaction():
     print(conversation.messages)
     print("Teste concluído com sucesso!")
 
+def test_get_user_conversations():
+    repo = ChatRepo()
+
+    conversations = repo.get_user_conversations(user_id=1)
+
+    for conversation in conversations:
+        print(conversation.title)
+        print(conversation.messages)
+
+    print(f"Total de conversas: {len(conversations)}")
+
+    assert isinstance(conversations, list)
+    assert all(c.user_id == 1 for c in conversations)
+
+    print("Teste concluído com sucesso!")
+
+def test_archive_conversation():
+    repo = ChatRepo()
+
+    repo.archive_conversation(conversation_id=1)
+
+    conversation = repo.get_conversation(1)
+
+    assert conversation is not None
+    assert conversation.archived is True
+
+    print("Conversa arquivada com sucesso!")
 
 if __name__ == "__main__":
-    test_add_interaction()
+    pass
