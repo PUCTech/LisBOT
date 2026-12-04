@@ -1,0 +1,79 @@
+from uuid import uuid4
+from src.repo.ChatRepo import ChatRepo
+from src.domain.ConversationDomain import Conversation
+from src.repo.database import SessionLocal
+from src.models.ConversationModel import ConversationModel
+from src.domain.MessageDomain import Message, MessageRole
+from src.domain.InteractionDomain import Interaction
+
+
+def test_create_conversation():
+
+    user_id = 1
+
+    conversation = Conversation(
+        user_id=user_id,
+        title=f"Teste {uuid4()}",
+        messages={}
+    )
+
+    repo = ChatRepo()
+
+    conversation_id = repo.create_conversation(conversation)
+
+    print(f"Conversation ID: {conversation_id}")
+
+    with SessionLocal() as db:
+        saved_conversation = db.get(
+            ConversationModel,
+            conversation_id
+        )
+
+        assert saved_conversation is not None
+        assert saved_conversation.user_id == user_id
+
+    print("Teste concluído com sucesso!")
+
+def test_get_conversation():
+
+    repo = ChatRepo()
+
+    conversation = repo.get_conversation(1)
+
+    assert conversation is not None
+    assert conversation.user_id == 1
+    assert conversation.title is not None
+
+    print("Conversa recuperada com sucesso!")
+    print(conversation)
+
+def test_add_interaction():
+    repo = ChatRepo()
+
+    interaction = Interaction(
+        question=Message(
+            role=MessageRole.USER,
+            content="Olá, LisBOT!"
+        ),
+        answer=Message(
+            role=MessageRole.MODEL,
+            content="Olá! Como posso ajudar?"
+        )
+    )
+
+    repo.add_interaction(
+        conversation_id=1,
+        interaction=interaction
+    )
+
+    conversation = repo.get_conversation(1)
+
+    assert conversation is not None
+    assert len(conversation.messages) > 0
+
+    print(conversation.messages)
+    print("Teste concluído com sucesso!")
+
+
+if __name__ == "__main__":
+    test_add_interaction()
