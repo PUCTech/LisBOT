@@ -19,3 +19,8 @@ ENV/
 
 #Pytest
 .pytest_cache/
+
+#Python cache
+__pycache__/
+*.pyc
+backend/conhecimento/material/
