@@ -75,6 +75,23 @@ class ChatRepo:
                 messages=messages
             )
 
+    def get_user_conversations(self, user_id: int) -> list[Conversation]:
+        with SessionLocal() as db:
+            conversations = (
+                db.query(ConversationModel)
+                .filter(ConversationModel.user_id == user_id)
+                .all()
+            )
+            result = []
+            conversation_ids = [
+                conversation.conversation_id
+                for conversation in conversations
+            ]
+        for conversation_id in conversation_ids:
+            conversation = self.get_conversation(conversation_id)
+            result.append(conversation)
+        return result
+
     def add_interaction(self, conversation_id: int, interaction: Interaction):
         with SessionLocal.begin() as db:
             conversation = db.get(ConversationModel, conversation_id)
@@ -105,6 +122,13 @@ class ChatRepo:
                 )
 
                 db.add(answer_model)
+
+    def archive_conversation(self, conversation_id: int):
+        with SessionLocal.begin() as db:
+            conversation = db.get(ConversationModel, conversation_id)
+            if conversation is None:
+                raise ValueError("Conversation not found.")
+            conversation.archived = True
 
     def close(self):
         self.db.close()
