@@ -10,3 +10,11 @@ class Conversation(BaseModel):
     @property
     def messages_count(self) -> int:
         return len(self.messages)
+
+class ConversationSummary(BaseModel):
+    """A conversation without its messages, for listing."""
+    conversation_id: int
+    user_id: int
+    title: str
+    archived: bool
+    messages_count: int

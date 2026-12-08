@@ -14,7 +14,6 @@ class ConversationModel(Base):
 
     title: Mapped[str] = mapped_column(
         Text,
-        unique=True,
         nullable=False
     )
 

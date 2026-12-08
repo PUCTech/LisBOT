@@ -30,9 +30,9 @@ def create_conversation(body: CreateConversationRequest, current_user: CurrentUs
 
 @router.get("", response_model=list[ConversationSummary])
 def list_conversations(current_user: CurrentUser, chat_repo: ChatRepoDep, include_archived: bool = False):
-    conversations = chat_repo.get_user_conversations(current_user.user_id)
+    conversations = chat_repo.get_user_conversation_summaries(current_user.user_id)
     return [
-        ConversationSummary.from_domain(conversation)
+        ConversationSummary.model_validate(conversation.model_dump())
         for conversation in conversations
         if include_archived or not conversation.archived
     ]
