@@ -40,7 +40,9 @@ pass
 
 ## Estrutura do backend:
 
+
 ```
+
 backend/
 ├── requirements.txt
 ├── src/
@@ -51,6 +53,7 @@ backend/
 │   ├── models/          # tabelas (SQLAlchemy)
 │   └── repo/            # acesso ao banco (UserRepo, ChatRepo)
 └── tests/
+
 ```
 
 ## Como rodar o backend:
@@ -61,37 +64,93 @@ Requer Python 3.10 ou superior.
 
    ```bash
    python -m venv venv
-   venv\Scripts\activate          # Windows
+   venv\Scripts\activate          # Windows (CMD/PowerShell)
+   source venv/Scripts/activate   # Windows (Git Bash)
    source venv/bin/activate       # Linux/macOS
    pip install -r backend/requirements.txt
-   ```
+
+```
 
 2. Copie o `.env.example` para `.env` **na raiz do repositório** e preencha:
+| Variável | Descrição |
+| --- | --- |
+| `DATABASE_URL` | URL de conexão do Supabase (ex.: `postgresql+psycopg2://...`) |
+| `JWT_SECRET` | Segredo para assinar os tokens. Gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `JWT_EXPIRE_MINUTES` | Validade do token em minutos (padrão: 60) |
+| `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
+| `GEMINI_API_KEY` | Chave da API do Gemini (gerada no Google AI Studio) |
+| `GEMINI_MODELS` | Modelos do Gemini separados por vírgula (ex.: `gemini-2.5-flash`) |
 
-   | Variável | Descrição |
-   |---|---|
-   | `DATABASE_URL` | URL de conexão do Supabase (ex.: `postgresql+psycopg2://...`) |
-   | `JWT_SECRET` | Segredo para assinar os tokens. Gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-   | `JWT_EXPIRE_MINUTES` | Validade do token em minutos (padrão: 60) |
-   | `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
 
-   O `.env` nunca deve ser commitado (já está no `.gitignore`).
+O `.env` nunca deve ser commitado (já está no `.gitignore`).
+*(Opcional)* Caso prefira definir as variáveis do Gemini direto no terminal antes de subir o servidor:
+```powershell
+# PowerShell
+$env:GEMINI_API_KEY="sua_chave_aqui"
+$env:GEMINI_MODELS="gemini-2.5-flash"
 
-3. Inicie o servidor a partir da pasta `backend/`:
+```
 
-   ```bash
-   cd backend
-   uvicorn src.main:app --reload
-   ```
 
-   A documentação interativa da API fica em http://localhost:8000/docs.
+```bash
+# Git Bash / Linux / macOS
+export GEMINI_API_KEY="sua_chave_aqui"
+export GEMINI_MODELS="gemini-2.5-flash"
+
+```
+
+
+3. Inicie o servidor a partir da pasta `backend/src/`:
+```bash
+cd backend/src
+uvicorn main:app --port 8000
+
+```
+
+
+A documentação interativa da API fica em http://localhost:8000/docs.
+
+## Como rodar o frontend:
+
+Em um **outro terminal**, a partir da raiz do repositório:
+
+1. Entre na pasta do frontend e instale as dependências:
+```bash
+cd frontend
+npm install
+
+```
+
+
+2. Gere a chave de autenticação e cole o valor em `AUTH_SECRET=` no arquivo `.env.local`:
+```bash
+npx auth secret
+
+```
+
+
+3. Inicie o servidor de desenvolvimento:
+```bash
+npm run dev
+
+```
+
+
+A aplicação ficará disponível em http://localhost:3000.
+*(Opcional)* Para verificar erros de lint, rode em outro terminal:
+```bash
+npm run lint
+
+```
+
+
 
 ## API:
 
 As rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`, obtido em `/auth/login`.
 
 | Método | Rota | Descrição |
-|---|---|---|
+| --- | --- | --- |
 | `GET` | `/health` | Verifica se a API está no ar |
 | `POST` | `/auth/register` | Cria um usuário (`login`: 8–20 caracteres `a-z 0-9 _ . @`; `password`: mínimo 8) |
 | `POST` | `/auth/login` | Retorna o token JWT |
@@ -110,9 +169,10 @@ A partir da pasta `backend/`:
 
 ```bash
 pytest
+
 ```
 
-- `tests/test_api.py` testa as rotas com repositórios falsos em memória, sem usar o banco.
-- `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
-  - dependem do usuário 1 e da conversa 1, que não devem ser apagados;
-  - apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.
+* `tests/test_api.py` testa as rotas com repositórios falsos em memória, sem usar o banco.
+* `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
+* dependem do usuário 1 e da conversa 1, que não devem ser apagados;
+* apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.
