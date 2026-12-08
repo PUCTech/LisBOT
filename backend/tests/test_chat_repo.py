@@ -7,7 +7,7 @@ from src.domain.MessageDomain import Message, MessageRole
 from src.domain.InteractionDomain import Interaction
 
 
-def test_create_conversation():
+def test_create_conversation(db_cleanup):
 
     user_id = 1
 
@@ -20,6 +20,7 @@ def test_create_conversation():
     repo = ChatRepo()
 
     conversation_id = repo.create_conversation(conversation)
+    db_cleanup.conversations.append(conversation_id)
 
     print(f"Conversation ID: {conversation_id}")
 
@@ -48,7 +49,7 @@ def test_get_conversation():
     print("Conversa recuperada com sucesso!")
     print(conversation)
 
-def test_add_interaction():
+def test_add_interaction(restore_fixture_conversation):
     repo = ChatRepo()
 
     interaction = Interaction(
@@ -92,11 +93,12 @@ def test_get_user_conversations():
 
     print("Teste concluído com sucesso!")
 
-def test_get_user_conversation_summaries():
+def test_get_user_conversation_summaries(db_cleanup):
     repo = ChatRepo()
     conversation_id = repo.create_conversation(
         Conversation(user_id=1, title=f"Resumo {uuid4()}", messages={})
     )
+    db_cleanup.conversations.append(conversation_id)
     repo.add_interaction(conversation_id, Interaction(
         question=Message(role=MessageRole.USER, content="pergunta 1"),
         answer=Message(role=MessageRole.MODEL, content="resposta 1")
@@ -115,17 +117,18 @@ def test_get_user_conversation_summaries():
         assert s.messages_count == repo.get_conversation(s.conversation_id).messages_count
 
 
-def test_same_title_allowed_twice():
+def test_same_title_allowed_twice(db_cleanup):
     repo = ChatRepo()
     title = f"Repetido {uuid4()}"
 
     first = repo.create_conversation(Conversation(user_id=1, title=title, messages={}))
     second = repo.create_conversation(Conversation(user_id=1, title=title, messages={}))
+    db_cleanup.conversations += [first, second]
 
     assert first != second
 
 
-def test_archive_conversation():
+def test_archive_conversation(restore_fixture_conversation):
     repo = ChatRepo()
 
     repo.archive_conversation(conversation_id=1)

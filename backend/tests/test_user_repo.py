@@ -11,11 +11,12 @@ def new_login() -> str:
     return f"test_{uuid4().hex[:10]}"
 
 
-def test_create_user():
+def test_create_user(db_cleanup):
     repo = UserRepo()
     login = new_login()
 
     user_id = repo.create_user(User(login=login, password="senha_secreta"))
+    db_cleanup.users.append(user_id)
 
     saved_user = repo.get_user(user_id)
 
@@ -26,11 +27,12 @@ def test_create_user():
     assert password_hasher.verify(saved_user.password, "senha_secreta")
 
 
-def test_get_user_by_login():
+def test_get_user_by_login(db_cleanup):
     repo = UserRepo()
     login = new_login()
 
     user_id = repo.create_user(User(login=login, password="senha_secreta"))
+    db_cleanup.users.append(user_id)
 
     user = repo.get_user_by_login(login)
 
@@ -38,11 +40,11 @@ def test_get_user_by_login():
     assert user.user_id == user_id
 
 
-def test_create_user_duplicate_login():
+def test_create_user_duplicate_login(db_cleanup):
     repo = UserRepo()
     login = new_login()
 
-    repo.create_user(User(login=login, password="senha_secreta"))
+    db_cleanup.users.append(repo.create_user(User(login=login, password="senha_secreta")))
 
     with pytest.raises(ValueError, match="Login already in use"):
         repo.create_user(User(login=login, password="outra_senha"))
@@ -54,11 +56,12 @@ def test_get_missing_user():
     assert repo.get_user_by_login(new_login()) is None
 
 
-def test_authenticate():
+def test_authenticate(db_cleanup):
     repo = UserRepo()
     login = new_login()
 
     user_id = repo.create_user(User(login=login, password="senha_secreta"))
+    db_cleanup.users.append(user_id)
 
     user = repo.authenticate(login, "senha_secreta")
 
@@ -66,11 +69,11 @@ def test_authenticate():
     assert user.user_id == user_id
 
 
-def test_authenticate_wrong_password():
+def test_authenticate_wrong_password(db_cleanup):
     repo = UserRepo()
     login = new_login()
 
-    repo.create_user(User(login=login, password="senha_secreta"))
+    db_cleanup.users.append(repo.create_user(User(login=login, password="senha_secreta")))
 
     assert repo.authenticate(login, "senha_errada") is None
 
@@ -81,11 +84,12 @@ def test_authenticate_missing_user():
     assert repo.authenticate(new_login(), "senha_secreta") is None
 
 
-def test_update_password():
+def test_update_password(db_cleanup):
     repo = UserRepo()
     login = new_login()
 
     user_id = repo.create_user(User(login=login, password="senha_antiga"))
+    db_cleanup.users.append(user_id)
 
     repo.update_password(user_id, "senha_nova")
 
