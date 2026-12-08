@@ -1,9 +1,12 @@
-import os
-from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
-load_dotenv()
-engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+from src.repo.database import engine
 
-with engine.connect() as conn:
-    print(conn.execute(text("SELECT version()")).scalar())
+
+def test_db_connection():
+    # Uses the app's own engine, so this checks the same connection settings the API uses.
+    with engine.connect() as conn:
+        version = conn.execute(text("SELECT version()")).scalar()
+
+    assert version is not None
+    assert "PostgreSQL" in version

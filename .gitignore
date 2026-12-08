@@ -20,7 +20,13 @@ ENV/
 #Pytest
 .pytest_cache/
 
+<<<<<<< HEAD
 #Python cache
 __pycache__/
 *.pyc
 backend/conhecimento/material/
+=======
+#Python bytecode
+__pycache__/
+*.pyc
+>>>>>>> 057b30056a0d02f18c937d4783f16d3ca79b63fd

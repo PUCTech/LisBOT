@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from MessageDomain import Message
+from src.domain.MessageDomain import Message
 
 class Interaction(BaseModel):
     question: Message
