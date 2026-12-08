@@ -9,7 +9,6 @@ class User(BaseModel):
     user_id: int | None = None
     login: str
     password: str = Field(repr=False)
-    activity: bool = True
 
     @field_validator("login")
     @classmethod
