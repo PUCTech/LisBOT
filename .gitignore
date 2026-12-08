@@ -19,3 +19,7 @@ ENV/
 
 #Pytest
 .pytest_cache/
+
+#Python bytecode
+__pycache__/
+*.pyc
