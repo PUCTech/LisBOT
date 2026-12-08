@@ -1,0 +1,10 @@
+argon2-cffi==25.1.0
+fastapi==0.165.2
+httpx==0.29.0
+psycopg2-binary==2.9.13
+pydantic==2.14.3
+PyJWT==2.15.1
+pytest==9.2.0
+python-dotenv==1.2.4
+SQLAlchemy==2.1.8
+uvicorn==0.56.0
