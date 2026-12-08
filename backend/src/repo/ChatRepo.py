@@ -1,5 +1,5 @@
 from src.repo.database import SessionLocal
-from src.domain.ConversationDomain import Conversation
+from src.domain.ConversationDomain import Conversation, ConversationSummary
 from src.models.ConversationModel import ConversationModel
 from src.models.MessageModel import MessageModel
 from src.domain.InteractionDomain import Interaction
@@ -8,9 +8,6 @@ from sqlalchemy import func
 
 
 class ChatRepo:
-
-    def __init__(self):
-        self.db = SessionLocal()
 
     def create_conversation(self, conversation: Conversation):
         with SessionLocal.begin() as db:
@@ -93,6 +90,37 @@ class ChatRepo:
             result.append(conversation)
         return result
 
+    def get_user_conversation_summaries(self, user_id: int) -> list[ConversationSummary]:
+        """Lists a user's conversations without loading their messages, in one query."""
+        # One interaction per user message, matching Conversation.messages_count.
+        question_count = func.count(MessageModel.position).filter(
+            MessageModel.role == str(MessageRole.USER.value)
+        )
+
+        with SessionLocal() as db:
+            rows = (
+                db.query(ConversationModel, question_count)
+                .outerjoin(
+                    MessageModel,
+                    MessageModel.conversation_id == ConversationModel.conversation_id
+                )
+                .filter(ConversationModel.user_id == user_id)
+                .group_by(ConversationModel.conversation_id)
+                .order_by(ConversationModel.conversation_id)
+                .all()
+            )
+
+            return [
+                ConversationSummary(
+                    conversation_id=conversation.conversation_id,
+                    user_id=conversation.user_id,
+                    title=conversation.title,
+                    archived=conversation.archived,
+                    messages_count=count
+                )
+                for conversation, count in rows
+            ]
+
     def add_interaction(self, conversation_id: int, interaction: Interaction):
         with SessionLocal.begin() as db:
             conversation = db.get(ConversationModel, conversation_id)
@@ -130,6 +158,3 @@ class ChatRepo:
             if conversation is None:
                 raise ValueError("Conversation not found.")
             conversation.archived = True
-
-    def close(self):
-        self.db.close()

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from src.api.deps import get_chat_repo, get_user_repo
 from src.core.config import JWT_ALGORITHM, JWT_SECRET
 from src.domain.ConversationDomain import Conversation
+from src.domain.ConversationDomain import ConversationSummary as DomainSummary
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
 from src.domain.UserDomain import User
@@ -53,8 +54,12 @@ class FakeChatRepo:
         conversation = self.conversations.get(conversation_id)
         return conversation.model_copy(deep=True) if conversation else None
 
-    def get_user_conversations(self, user_id: int) -> list[Conversation]:
-        return [c.model_copy(deep=True) for c in self.conversations.values() if c.user_id == user_id]
+    def get_user_conversation_summaries(self, user_id: int) -> list[DomainSummary]:
+        return [
+            DomainSummary(**c.model_dump(exclude={"messages"}), messages_count=c.messages_count)
+            for c in self.conversations.values()
+            if c.user_id == user_id
+        ]
 
     def archive_conversation(self, conversation_id: int):
         self.conversations[conversation_id].archived = True

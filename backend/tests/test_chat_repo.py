@@ -92,6 +92,39 @@ def test_get_user_conversations():
 
     print("Teste concluído com sucesso!")
 
+def test_get_user_conversation_summaries():
+    repo = ChatRepo()
+    conversation_id = repo.create_conversation(
+        Conversation(user_id=1, title=f"Resumo {uuid4()}", messages={})
+    )
+    repo.add_interaction(conversation_id, Interaction(
+        question=Message(role=MessageRole.USER, content="pergunta 1"),
+        answer=Message(role=MessageRole.MODEL, content="resposta 1")
+    ))
+    repo.add_interaction(conversation_id, Interaction(
+        question=Message(role=MessageRole.USER, content="pergunta 2")
+    ))
+
+    summaries = repo.get_user_conversation_summaries(user_id=1)
+
+    assert all(s.user_id == 1 for s in summaries)
+    summary = next(s for s in summaries if s.conversation_id == conversation_id)
+    assert summary.messages_count == 2
+    # Must agree with the full conversation for every listed conversation.
+    for s in summaries:
+        assert s.messages_count == repo.get_conversation(s.conversation_id).messages_count
+
+
+def test_same_title_allowed_twice():
+    repo = ChatRepo()
+    title = f"Repetido {uuid4()}"
+
+    first = repo.create_conversation(Conversation(user_id=1, title=title, messages={}))
+    second = repo.create_conversation(Conversation(user_id=1, title=title, messages={}))
+
+    assert first != second
+
+
 def test_archive_conversation():
     repo = ChatRepo()
 

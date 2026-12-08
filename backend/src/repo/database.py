@@ -3,7 +3,6 @@ from sqlalchemy.orm import sessionmaker
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from src.models.base import Base
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(BASE_DIR / ".env")
@@ -20,5 +19,3 @@ SessionLocal = sessionmaker(
     autoflush=False,
     autocommit=False
 )
-
-print(Base.metadata.tables.keys())
