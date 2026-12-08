@@ -69,6 +69,7 @@ class ChatRepo:
                     )
 
             return Conversation(
+                conversation_id=conversation_model.conversation_id,
                 user_id=conversation_model.user_id,
                 title=conversation_model.title,
                 archived=conversation_model.archived,

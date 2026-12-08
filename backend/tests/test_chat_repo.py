@@ -41,6 +41,7 @@ def test_get_conversation():
     conversation = repo.get_conversation(1)
 
     assert conversation is not None
+    assert conversation.conversation_id == 1
     assert conversation.user_id == 1
     assert conversation.title is not None
 
@@ -87,6 +88,7 @@ def test_get_user_conversations():
 
     assert isinstance(conversations, list)
     assert all(c.user_id == 1 for c in conversations)
+    assert all(c.conversation_id is not None for c in conversations)
 
     print("Teste concluído com sucesso!")
 
