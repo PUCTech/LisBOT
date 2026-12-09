@@ -23,3 +23,8 @@ ENV/
 #Python bytecode
 __pycache__/
 *.pyc
+
+#RAG: the professor's PDFs and the text extracted from them stay out of git
+backend/conhecimento/pdfs/*
+!backend/conhecimento/pdfs/.gitkeep
+backend/conhecimento/material/

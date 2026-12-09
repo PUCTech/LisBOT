@@ -66,6 +66,22 @@ class InteractionResponse(BaseModel):
     answer: MessageResponse | None = None
 
 
+# Long enough for a full exercise statement plus the student's pseudocode;
+# the cap stops one request from spending the Gemini quota.
+MAX_MESSAGE_CHARS = 4000
+
+
+class SendMessageRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+
+    @field_validator("content")
+    @classmethod
+    def not_blank(cls, content: str) -> str:
+        if not content.strip():
+            raise ValueError("Message must not be blank.")
+        return content
+
+
 class ConversationSummary(BaseModel):
     conversation_id: int
     title: str
