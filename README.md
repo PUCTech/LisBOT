@@ -33,9 +33,9 @@ pass
 - [x] Banco de dados (Supabase) com usuários, conversas e mensagens
 - [x] Repositórios `UserRepo` e `ChatRepo` (SQLAlchemy)
 - [x] API FastAPI com autenticação JWT e rotas de conversas
-- [ ] Integração com o Gemini (rota de envio de mensagens)
+- [x] Integração com o Gemini (rota de envio de mensagens)
 - [ ] Envio de fotos (multimodal)
-- [ ] RAG com o material das disciplinas de algoritmos
+- [x] RAG com o material das disciplinas de algoritmos (File Search do Gemini)
 - [ ] Docker, CI (GitHub Actions) e deploy
 
 ## Estrutura do backend:
@@ -43,13 +43,18 @@ pass
 ```
 backend/
 ├── requirements.txt
+├── conhecimento/
+│   ├── metodologia.md   # instruções do bot (regras e pseudocódigo da profa. Lisbete)
+│   └── pdfs/            # PDFs da professora (fora do git, ver "RAG")
+├── scripts/             # preparam e indexam o material do RAG
 ├── src/
 │   ├── main.py          # app FastAPI (CORS, rotas, /health)
 │   ├── api/             # rotas, schemas de request/response e dependências
 │   ├── core/            # configuração (.env) e JWT
 │   ├── domain/          # modelos de domínio (Pydantic)
 │   ├── models/          # tabelas (SQLAlchemy)
-│   └── repo/            # acesso ao banco (UserRepo, ChatRepo)
+│   ├── repo/            # acesso ao banco (UserRepo, ChatRepo)
+│   └── service/         # Gemini: chatService (regras do LisBOT) e geminiService (chamadas à API)
 └── tests/
 ```
 
@@ -74,6 +79,9 @@ Requer Python 3.10 ou superior.
    | `JWT_SECRET` | Segredo para assinar os tokens. Gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `JWT_EXPIRE_MINUTES` | Validade do token em minutos (padrão: 60) |
    | `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
+   | `GEMINI_API_KEY` | Chave do Google AI Studio. Sem ela, a rota de mensagens responde `502` |
+   | `GEMINI_MODELS` | Modelos tentados em ordem quando um está sobrecarregado |
+   | `GEMINI_FILE_SEARCH_STORE` | Índice do material da professora, gerado pelo `indexarMaterial.py` (ver "RAG"). Vazio = responde sem o material |
 
    O `.env` nunca deve ser commitado (já está no `.gitignore`).
 
@@ -101,8 +109,23 @@ As rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`, obti
 | `GET` | `/conversations` 🔒 | Lista as conversas do usuário (`?include_archived=true` inclui as arquivadas) |
 | `GET` | `/conversations/{id}` 🔒 | Conversa com todas as mensagens |
 | `PATCH` | `/conversations/{id}/archive` 🔒 | Arquiva a conversa |
+| `POST` | `/conversations/{id}/messages` 🔒 | Envia uma pergunta (`content`, até 4000 caracteres) e retorna a resposta do Gemini. A pergunta e a resposta são salvas na conversa |
+
+Na rota de mensagens: `409` se a conversa está arquivada; `503` se o Gemini está sobrecarregado; `502` se a chamada ao Gemini falhou (chave, cota). Nesses dois últimos casos nada é salvo, e o detalhe do erro fica só no log do servidor.
 
 Cada usuário só acessa as próprias conversas; a conversa de outro usuário retorna `404`.
+
+## RAG:
+
+O bot consulta o material da profa. Lisbete pelo **File Search** do Gemini: o Google guarda o índice e busca os trechos relevantes a cada pergunta. Os PDFs ficam fora do git; peça a pasta ao grupo.
+
+O índice pertence ao projeto do Google da chave que o criou. Usando a chave do projeto, basta colocar o `GEMINI_FILE_SEARCH_STORE` no `.env`. Para criar um índice novo (outra chave ou material novo), a partir da raiz do repositório:
+
+1. Coloque as pastas `DATL/` e `Desenvolvimento de Algoritmos/` em `backend/conhecimento/pdfs/`.
+2. `python backend/scripts/prepararMaterial.py`: extrai o texto e corrige os símbolos da fonte Symbol (`←`, `≠`, `≤`, `≥`), gerando `backend/conhecimento/material/`.
+3. `python backend/scripts/indexarMaterial.py`: envia o material ao Google e mostra a linha `GEMINI_FILE_SEARCH_STORE=...` para colar no `.env`.
+
+O comportamento do bot (escopo, abordagem top-down, assinatura, pseudocódigo) fica em `backend/conhecimento/metodologia.md`. Depois de editar esse arquivo, reinicie o servidor.
 
 ## Testes:
 
@@ -113,6 +136,7 @@ pytest
 ```
 
 - `tests/test_api.py` testa as rotas com repositórios falsos em memória, sem usar o banco.
+- `tests/test_messages.py` testa a rota de mensagens, o `chatService` e o `geminiService` com o Gemini falso: não usa chave nem internet.
 - `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
   - dependem do usuário 1 e da conversa 1, que não devem ser apagados;
   - apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.

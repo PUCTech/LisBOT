@@ -7,6 +7,7 @@ from src.core.security import decode_access_token
 from src.domain.UserDomain import User
 from src.repo.ChatRepo import ChatRepo
 from src.repo.UserRepo import UserRepo
+from src.service.chatService import ChatService
 
 
 def get_user_repo() -> UserRepo:
@@ -17,8 +18,13 @@ def get_chat_repo() -> ChatRepo:
     return ChatRepo()
 
 
+def get_chat_service() -> ChatService:
+    return ChatService()
+
+
 UserRepoDep = Annotated[UserRepo, Depends(get_user_repo)]
 ChatRepoDep = Annotated[ChatRepo, Depends(get_chat_repo)]
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 
 _bearer = HTTPBearer(auto_error=False)
 
