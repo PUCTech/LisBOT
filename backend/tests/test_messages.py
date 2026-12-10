@@ -181,11 +181,14 @@ class _Response:
 
 class _FakeModels:
     def __init__(self, outcomes: dict):
-        self.outcomes, self.tried = outcomes, []
+        self.outcomes, self.tried, self.timeouts = outcomes, [], []
 
     def generate_content(self, model, contents, config):
         self.tried.append(model)
+        self.timeouts.append(config.http_options.timeout)
         outcome = self.outcomes[model]
+        if callable(outcome):
+            outcome = outcome()
         if isinstance(outcome, Exception):
             raise outcome
         return _Response(outcome)
@@ -229,6 +232,59 @@ def test_gemini_client_error_stops_without_trying_other_models(monkeypatch):
     with pytest.raises(GeminiRequestError):
         geminiService.generate([], "instrução")
     assert models.tried == ["modelo-a"]
+
+
+def _quota_error():
+    return errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+
+
+def test_gemini_out_of_quota_falls_back_to_the_next_model(monkeypatch):
+    # The free tier's quota is per model: one used up must not take the bot down.
+    models = _use_fake_client(monkeypatch, {"modelo-a": _quota_error(), "modelo-b": "resposta"})
+
+    assert geminiService.generate([], "instrução") == "resposta"
+    assert models.tried == ["modelo-a", "modelo-b"]
+
+
+def test_gemini_all_models_out_of_quota_raises_unavailable(monkeypatch):
+    _use_fake_client(monkeypatch, {"modelo-a": _quota_error(), "modelo-b": _quota_error()})
+
+    with pytest.raises(GeminiUnavailableError):
+        geminiService.generate([], "instrução")
+
+
+class _Clock:
+    """Stands in for time.monotonic; a fake model advances it to simulate a slow answer."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def slow(self, seconds, outcome):
+        def run():
+            self.now += seconds
+            return outcome
+        return run
+
+
+def test_gemini_calls_share_one_deadline(monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(geminiService.time, "monotonic", clock)
+    monkeypatch.setattr(geminiService, "GEMINI_TIMEOUT_MS", 30000)
+    monkeypatch.setattr(geminiService, "GEMINI_DEADLINE_MS", 50000)
+    models = _use_fake_client(monkeypatch, {
+        "modelo-a": clock.slow(30, TimeoutError()),
+        "modelo-b": clock.slow(18, TimeoutError()),
+        "modelo-c": "resposta",
+    })
+
+    # a gets the full per-call limit, b only what is left (20 s); c, with 2 s left, isn't tried.
+    with pytest.raises(GeminiUnavailableError):
+        geminiService.generate([], "instrução")
+    assert models.tried == ["modelo-a", "modelo-b"]
+    assert models.timeouts == [30000, 20000]
 
 
 def test_gemini_without_api_key_is_a_request_error(monkeypatch):

@@ -3,16 +3,21 @@
 No LisBOT rules live here (those are in chatService); this module only knows how to call Google.
 """
 import logging
+import time
 
 from google import genai
 from google.genai import errors, types
 
 from src.core.config import (
     GEMINI_API_KEY,
+    GEMINI_DEADLINE_MS,
     GEMINI_FILE_SEARCH_STORE,
     GEMINI_MODELS,
     GEMINI_TIMEOUT_MS,
 )
+
+# Below this, a call can't produce an answer anyway: don't start it.
+_MIN_CALL_MS = 3000
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +27,7 @@ class GeminiUnavailableError(Exception):
 
 
 class GeminiRequestError(Exception):
-    """Our call is wrong: missing or invalid key, unknown model, quota exceeded."""
+    """Our call is wrong: missing or invalid key, unknown model."""
 
 
 _client: genai.Client | None = None
@@ -37,9 +42,9 @@ def _get_client() -> genai.Client:
         _client = genai.Client(
             api_key=GEMINI_API_KEY,
             http_options=types.HttpOptions(
-                timeout=GEMINI_TIMEOUT_MS,
-                # The SDK retries 5 times by default; 2 keeps a student from waiting minutes.
-                retry_options=types.HttpRetryOptions(attempts=2),
+                # No SDK retries: it also retries timeouts (504), which spends the time
+                # budget twice on the same slow model. The next model is the retry.
+                retry_options=types.HttpRetryOptions(attempts=1),
             ),
         )
     return _client
@@ -58,13 +63,29 @@ def _tools() -> list[types.Tool] | None:
 def generate(contents: list[types.Content], system_instruction: str) -> str:
     """Returns the model's answer, trying each model in GEMINI_MODELS until one answers."""
     client = _get_client()
-    config = types.GenerateContentConfig(system_instruction=system_instruction, tools=_tools())
+    deadline = time.monotonic() + GEMINI_DEADLINE_MS / 1000
 
     for model in GEMINI_MODELS:
+        remaining_ms = int((deadline - time.monotonic()) * 1000)
+        if remaining_ms < _MIN_CALL_MS:
+            logger.warning("Gemini deadline reached before trying %s", model)
+            break
+        config = types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            tools=_tools(),
+            http_options=types.HttpOptions(
+                timeout=min(GEMINI_TIMEOUT_MS, remaining_ms),
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
         try:
             response = client.models.generate_content(model=model, contents=contents, config=config)
         except errors.ClientError as error:
-            # 4xx: another model will fail the same way, so stop here.
+            if error.code == 429:
+                # Quota is per model (the free tier's daily limit, for example): the next one may still have some.
+                logger.warning("Gemini model %s out of quota: %s", model, error)
+                continue
+            # Other 4xx (key, request): another model will fail the same way, so stop here.
             logger.error("Gemini request failed on %s: %s", model, error)
             raise GeminiRequestError(str(error)) from error
         except errors.ServerError as error:

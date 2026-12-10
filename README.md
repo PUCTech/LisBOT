@@ -81,6 +81,7 @@ Requer Python 3.10 ou superior.
    | `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
    | `GEMINI_API_KEY` | Chave do Google AI Studio. Sem ela, a rota de mensagens responde `502` |
    | `GEMINI_MODELS` | Modelos tentados em ordem quando um está sobrecarregado |
+   | `GEMINI_TIMEOUT_MS` / `GEMINI_DEADLINE_MS` | Tempo máximo por modelo e para a pergunta toda, em ms (padrão: 30000 / 50000). O total fica abaixo dos 60 s do front |
    | `GEMINI_FILE_SEARCH_STORE` | Índice do material da professora, gerado pelo `indexarMaterial.py` (ver "RAG"). Vazio = responde sem o material |
 
    O `.env` nunca deve ser commitado (já está no `.gitignore`).
@@ -111,7 +112,7 @@ As rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`, obti
 | `PATCH` | `/conversations/{id}/archive` 🔒 | Arquiva a conversa |
 | `POST` | `/conversations/{id}/messages` 🔒 | Envia uma pergunta (`content`, até 4000 caracteres) e retorna a resposta do Gemini. A pergunta e a resposta são salvas na conversa |
 
-Na rota de mensagens: `409` se a conversa está arquivada; `503` se o Gemini está sobrecarregado; `502` se a chamada ao Gemini falhou (chave, cota). Nesses dois últimos casos nada é salvo, e o detalhe do erro fica só no log do servidor.
+Na rota de mensagens: `409` se a conversa está arquivada; `503` se nenhum modelo do Gemini respondeu a tempo (sobrecarga, cota esgotada em todos, tempo esgotado); `502` se a chamada ao Gemini está errada (chave inválida, modelo inexistente). Nesses dois últimos casos nada é salvo, e o detalhe do erro fica só no log do servidor.
 
 Cada usuário só acessa as próprias conversas; a conversa de outro usuário retorna `404`.
 
