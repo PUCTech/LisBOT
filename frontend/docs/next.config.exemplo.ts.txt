@@ -1,0 +1,23 @@
+import type { NextConfig } from "next";
+
+// ATENÇÃO: este é um exemplo. Mescle com o next.config.ts que você já tem
+// (mantenha o que já existir, principalmente cacheComponents).
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* O modo escuro é controlado pela classe .dark no <html> (e não só pelo
+   sistema), para que o botão de tema funcione. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Tokens de design ----------
+   Valores reais das cores. Mudar o visual = mudar só este bloco. */
+/* Paleta do LisBOT: branco quente com amarelo no claro, marrom-grafite com
+   amarelo no escuro. */
+:root {
+  --bg: #fdfbf5;
+  --surface: #f7f3e8;          /* barra lateral, cartões de código */
+  --surface-strong: #efe9d9;   /* hover */
+  --border: #e9e2cf;
+  --text: #1f1b12;
+  --text-muted: #736b57;
+  --accent: #f5c518;           /* amarelo: cor principal */
+  --accent-contrast: #1f1b12;  /* texto/ícone sobre o accent */
+  --focus: #a16e0d;            /* anel de foco (o amarelo é claro demais sobre o fundo) */
+  --bubble-user: #fff3c4;
+  --code-keyword: #8a5a00;
+  --code-box: #2f7fd1;         /* caixa tracejada do pseudocódigo */
+  --danger: #c2410c;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #16140f;
+  --surface: #1c1914;
+  --surface-strong: #2b271e;  /* hover e item ativo */
+  --border: #353024;
+  --text: #f3eee1;
+  --text-muted: #a59d88;
+  --accent: #f7c948;
+  --accent-contrast: #1f1b12;
+  --focus: #f7c948;
+  --bubble-user: #3a3220;
+  --code-keyword: #f7c948;
+  --code-box: #5aa2e8;
+  --danger: #fb923c;
+  color-scheme: dark;
+}
+
+/* Expõe os tokens como classes utilitárias: bg-surface, text-muted, etc. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-focus: var(--focus);
+  --color-bubble-user: var(--bubble-user);
+  --color-code-keyword: var(--code-keyword);
+  --color-code-box: var(--code-box);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* Quem prefere menos movimento: sem transições nem animações. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
