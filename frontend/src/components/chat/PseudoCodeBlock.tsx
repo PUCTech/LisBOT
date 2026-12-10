@@ -22,7 +22,7 @@ const tokenStyles: Record<TokenKind, string> = {
 // de um comando só apenas indentado, alinhado com o texto das caixas.
 const blockStyles: Record<BlockStyle, string> = {
   body: "my-1 ml-2 w-fit min-w-[60%] border-[1.5px] border-text/70 px-3 py-1.5",
-  box: "my-1 ml-6 w-fit border-[1.5px] border-dashed border-accent px-2.5 py-1",
+  box: "my-1 ml-6 w-fit border-[1.5px] border-dashed border-code-box px-2.5 py-1",
   indent: "ml-[calc(1.5rem+0.625rem+1.5px)]",
 };
 
