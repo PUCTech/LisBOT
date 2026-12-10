@@ -1,10 +1,13 @@
 """Tests for sending messages to Gemini. Repos and Gemini are replaced with fakes:
 no database, no API key and no network are used."""
+import base64
+
 import pytest
 from fastapi.testclient import TestClient
 from google.genai import errors
 
 from src.api.deps import get_chat_repo, get_chat_service, get_user_repo
+from src.domain.ImageDomain import Image
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
 from src.main import app
@@ -22,10 +25,12 @@ class FakeChatRepoWithMessages(FakeChatRepo):
 class FakeChatService:
     def __init__(self):
         self.calls: list[tuple[list[Interaction], str]] = []
+        self.images: list[Image | None] = []
         self.error: Exception | None = None
 
-    def answer(self, history: list[Interaction], question: str) -> str:
+    def answer(self, history: list[Interaction], question: str, image: Image | None = None) -> str:
         self.calls.append((history, question))
+        self.images.append(image)
         if self.error:
             raise self.error
         return f"resposta para: {question}"
@@ -129,6 +134,80 @@ def test_gemini_failure_returns_generic_error_and_saves_nothing(client, headers,
     assert response.status_code == status_code
     assert "AQ.secret" not in response.text and "quota" not in response.text
     assert chat_repo.conversations[1].messages == {}
+
+
+# ---------- images ----------
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+def image_body(data=PNG, mime_type="image/png", content=""):
+    return {"content": content, "image": {"mime_type": mime_type, "data": base64.b64encode(data).decode()}}
+
+
+def send_image(client, headers, body):
+    return client.post("/conversations/1/messages", headers=headers, json=body)
+
+
+def test_image_with_text_goes_to_gemini_and_only_the_text_is_saved(client, headers, fakes):
+    chat_repo, chat_service = fakes
+
+    response = send_image(client, headers, image_body(content="Onde está o erro?"))
+
+    assert response.status_code == 201
+    assert chat_service.images == [Image(data=PNG, mime_type="image/png")]
+    assert chat_service.calls[-1][1] == "Onde está o erro?"
+    assert chat_repo.conversations[1].messages[0].question.content == "Onde está o erro?"
+
+
+def test_image_without_text_is_accepted_and_saved_as_a_placeholder(client, headers, fakes):
+    chat_repo, chat_service = fakes
+
+    response = send_image(client, headers, image_body(JPEG, "image/jpeg"))
+
+    assert response.status_code == 201
+    assert chat_service.calls[-1][1] == ""
+    assert chat_repo.conversations[1].messages[0].question.content == "[imagem]"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        image_body(mime_type="image/gif"),                                   # format we don't accept
+        image_body(JPEG, "image/png"),                                       # content doesn't match the type
+        image_body(b"", "image/png"),                                        # empty
+        {"content": "", "image": {"mime_type": "image/png", "data": "@@não é base64@@"}},
+        image_body(b"\x89PNG\r\n\x1a\n" + b"\x00" * (5 * 1024 * 1024)),    # over 5 MB
+    ],
+    ids=["gif", "mismatch", "empty", "not-base64", "too-big"],
+)
+def test_invalid_image_is_422_and_gemini_is_not_called(client, headers, fakes, body):
+    _, chat_service = fakes
+
+    assert send_image(client, headers, body).status_code == 422
+    assert chat_service.calls == []
+
+
+def test_chat_service_sends_the_image_before_the_text(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(geminiService, "generate", lambda contents, _: sent.setdefault("contents", contents) and "ok")
+
+    chatService.ChatService().answer([], "Corrige?", Image(data=PNG, mime_type="image/png"))
+
+    last = sent["contents"][-1]
+    assert last.role == "user"
+    assert last.parts[0].inline_data.data == PNG and last.parts[0].inline_data.mime_type == "image/png"
+    assert last.parts[1].text == "Corrige?"
+
+
+def test_chat_service_image_only_sends_no_empty_text(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(geminiService, "generate", lambda contents, _: sent.setdefault("contents", contents) and "ok")
+
+    chatService.ChatService().answer([], "", Image(data=PNG, mime_type="image/png"))
+
+    assert len(sent["contents"][-1].parts) == 1
 
 
 # ---------- chatService ----------

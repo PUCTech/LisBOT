@@ -9,6 +9,9 @@ from src.service.geminiService import GeminiRequestError, GeminiUnavailableError
 
 router = APIRouter(prefix="/conversations", tags=["messages"])
 
+# Saved in place of the question when the student sent only an image.
+IMAGE_ONLY_QUESTION = "[imagem]"
+
 
 @router.post(
     "/{conversation_id}/messages",
@@ -27,11 +30,13 @@ def send_message(
         raise HTTPException(status.HTTP_409_CONFLICT, "Conversation is archived.")
 
     history = [conversation.messages[key] for key in sorted(conversation.messages)]
+    question = body.content if body.content.strip() else ""
+    image = body.image.to_domain() if body.image else None
 
     # Nothing is saved when Gemini fails, so the student can simply send the question again.
     # The details of the failure go to the server log, never to the student.
     try:
-        answer = chat_service.answer(history, body.content)
+        answer = chat_service.answer(history, question, image)
     except GeminiUnavailableError:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -43,8 +48,10 @@ def send_message(
             "The assistant could not answer right now. Try again later.",
         )
 
+    # The image itself is not stored, only the text the student typed.
+    saved_question = question or IMAGE_ONLY_QUESTION
     interaction = Interaction(
-        question=Message(role=MessageRole.USER, content=body.content),
+        question=Message(role=MessageRole.USER, content=saved_question),
         answer=Message(role=MessageRole.MODEL, content=answer),
     )
     chat_repo.add_interaction(conversation_id, interaction)
