@@ -1,5 +1,5 @@
 """
-Converte os PDFs da professora em arquivos .txt prontos para o RAG.
+Converte os PDFs do material da disciplina em arquivos .txt prontos para o RAG.
 
 Por que existe: os slides usam a fonte "Symbol" para a notação do pseudocódigo.
 Na extração de texto, símbolos como a seta de atribuição viram caracteres ilegíveis.
@@ -56,7 +56,8 @@ def main():
         texto = extrair(pdf)
         nao_mapeados.update(c for c in texto if 0xE000 <= ord(c) <= 0xF8FF)
 
-        cabecalho = f"Disciplina: {disciplina}\nMaterial: {titulo}\nProfessora: Lisbete Madsen Barbosa\n\n"
+        # Sem o nome de quem dá a disciplina: o bot não deve citá-lo (ver metodologia.md).
+        cabecalho = f"Disciplina: {disciplina}\nMaterial: {titulo}\n\n"
         destino = PASTA_SAIDA / f"{disciplina} - {titulo}.txt"
         destino.write_text(cabecalho + texto, encoding="utf-8")
         print(f"ok  {destino.name}")
