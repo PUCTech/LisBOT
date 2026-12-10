@@ -195,7 +195,7 @@ def test_invalid_image_is_422_and_gemini_is_not_called(client, headers, fakes, b
 
 def test_chat_service_sends_the_image_before_the_text(monkeypatch):
     sent = {}
-    monkeypatch.setattr(geminiService, "generate", lambda contents, _: sent.setdefault("contents", contents) and "ok")
+    monkeypatch.setattr(geminiService, "generate", lambda contents, *_: sent.setdefault("contents", contents) and "ok")
 
     chatService.ChatService().answer([], "Corrige?", Image(data=PNG, mime_type="image/png"))
 
@@ -207,7 +207,7 @@ def test_chat_service_sends_the_image_before_the_text(monkeypatch):
 
 def test_chat_service_image_only_sends_no_empty_text(monkeypatch):
     sent = {}
-    monkeypatch.setattr(geminiService, "generate", lambda contents, _: sent.setdefault("contents", contents) and "ok")
+    monkeypatch.setattr(geminiService, "generate", lambda contents, *_: sent.setdefault("contents", contents) and "ok")
 
     chatService.ChatService().answer([], "", Image(data=PNG, mime_type="image/png"))
 
@@ -219,7 +219,7 @@ def test_chat_service_image_only_sends_no_empty_text(monkeypatch):
 def test_chat_service_sends_methodology_and_alternating_roles(monkeypatch):
     sent = {}
 
-    def fake_generate(contents, system_instruction):
+    def fake_generate(contents, system_instruction, deadline=None):
         sent["contents"], sent["instruction"] = contents, system_instruction
         return "ok"
 
@@ -241,7 +241,7 @@ def test_chat_service_sends_methodology_and_alternating_roles(monkeypatch):
 
 def test_chat_service_limits_history(monkeypatch):
     sent = {}
-    monkeypatch.setattr(geminiService, "generate", lambda contents, _: sent.setdefault("n", len(contents)) and "ok")
+    monkeypatch.setattr(geminiService, "generate", lambda contents, *_: sent.setdefault("n", len(contents)) and "ok")
     history = [
         Interaction(
             question=Message(role=MessageRole.USER, content=f"p{i}"),
@@ -368,6 +368,34 @@ def test_gemini_calls_share_one_deadline(monkeypatch):
         geminiService.generate([], "instrução")
     assert models.tried == ["modelo-a", "modelo-b"]
     assert models.timeouts == [30000, 20000]
+
+
+def test_gemini_skips_a_model_with_under_10s_left(monkeypatch):
+    # Google refuses a deadline under 10 s: such a call would fail with 400, not answer.
+    clock = _Clock()
+    monkeypatch.setattr(geminiService.time, "monotonic", clock)
+    monkeypatch.setattr(geminiService, "GEMINI_TIMEOUT_MS", 30000)
+    monkeypatch.setattr(geminiService, "GEMINI_DEADLINE_MS", 50000)
+    models = _use_fake_client(monkeypatch, {
+        "modelo-a": clock.slow(30, TimeoutError()),
+        "modelo-b": clock.slow(12, TimeoutError()),
+        "modelo-c": "resposta",
+    })
+
+    with pytest.raises(GeminiUnavailableError):
+        geminiService.generate([], "instrução")
+    assert models.tried == ["modelo-a", "modelo-b"]  # c would have had 8 s
+
+
+def test_gemini_deadline_can_come_from_the_caller(monkeypatch):
+    clock = _Clock()
+    clock.now = 100.0
+    monkeypatch.setattr(geminiService.time, "monotonic", clock)
+    monkeypatch.setattr(geminiService, "GEMINI_TIMEOUT_MS", 30000)
+    models = _use_fake_client(monkeypatch, {"modelo-a": "resposta"})
+
+    assert geminiService.generate([], "instrução", deadline=125.0) == "resposta"
+    assert models.timeouts == [25000]
 
 
 def test_gemini_without_api_key_is_a_request_error(monkeypatch):

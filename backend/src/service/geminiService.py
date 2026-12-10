@@ -17,8 +17,9 @@ from src.core.config import (
     GEMINI_TIMEOUT_MS,
 )
 
-# Below this, a call can't produce an answer anyway: don't start it.
-_MIN_CALL_MS = 3000
+# Google refuses a call whose deadline is under 10 s (400 INVALID_ARGUMENT), so with less
+# time left than this a call can't even start.
+_MIN_CALL_MS = 10000
 
 logger = logging.getLogger(__name__)
 
@@ -93,10 +94,14 @@ def _blocked_reason(response) -> str | None:
             return f"answer blocked: {candidate.finish_reason}"
     return None
 
-def generate(contents: list[types.Content], system_instruction: str) -> str:
-    """Returns the model's answer, trying each model in GEMINI_MODELS until one answers."""
+def generate(contents: list[types.Content], system_instruction: str, deadline: float | None = None) -> str:
+    """Returns the model's answer, trying each model in GEMINI_MODELS until one answers.
+
+    `deadline` (a time.monotonic() value) lets the caller count time it already spent, such
+    as the scope check; without it the budget is GEMINI_DEADLINE_MS from now."""
     client = _get_client()
-    deadline = time.monotonic() + GEMINI_DEADLINE_MS / 1000
+    if deadline is None:
+        deadline = time.monotonic() + GEMINI_DEADLINE_MS / 1000
 
     for model in GEMINI_MODELS:
         remaining_ms = int((deadline - time.monotonic()) * 1000)
@@ -159,7 +164,7 @@ def classify(
         temperature=0,
         safety_settings=SAFETY_SETTINGS,
         http_options=types.HttpOptions(
-            timeout=timeout_ms,
+            timeout=max(timeout_ms, _MIN_CALL_MS),
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
