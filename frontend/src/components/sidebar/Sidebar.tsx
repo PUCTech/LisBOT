@@ -5,7 +5,6 @@ import { Suspense, useEffect } from "react";
 import { Clock, PanelLeft, PanelLeftClose, Plus, X } from "lucide-react";
 import { IconButton, iconButtonStyles } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { Conversation } from "@/types/conversation";
 import type { SessionUser } from "@/types/user";
@@ -137,7 +136,6 @@ export function Sidebar({
           <Suspense fallback={null}>
             <AccountMenu user={user} compact={!showFull} />
           </Suspense>
-          <ThemeToggle />
         </div>
       </aside>
     </>
