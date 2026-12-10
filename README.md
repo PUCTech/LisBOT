@@ -34,7 +34,8 @@ pass
 - [x] Repositórios `UserRepo` e `ChatRepo` (SQLAlchemy)
 - [x] API FastAPI com autenticação JWT e rotas de conversas
 - [x] Integração com o Gemini (rota de envio de mensagens)
-- [ ] Envio de fotos (multimodal)
+- [x] Envio de fotos (multimodal; a imagem não é guardada)
+- [x] Frontend Next.js ligado à API (login, conversas, pseudocódigo no formato da disciplina, imagem)
 - [x] RAG com o material das disciplinas de algoritmos (File Search do Gemini)
 - [ ] Docker, CI (GitHub Actions) e deploy
 
@@ -97,6 +98,18 @@ Requer Python 3.10 ou superior.
    ```
 
    A documentação interativa da API fica em http://localhost:8000/docs.
+
+## Como rodar o frontend:
+
+Com o backend rodando em `http://localhost:8000`:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Abra <http://localhost:3000> e crie uma conta. As variáveis (`API_URL`, `AUTH_SECRET`, `USE_MOCKS`) estão em `frontend/.env.example`, e o resto em `frontend/README.md`.
 
 ## API:
 
