@@ -108,6 +108,7 @@ def test_scope_check_uses_the_guard_model_with_json_output(monkeypatch):
     assert call["config"].response_mime_type == "application/json"
     assert call["config"].temperature == 0
     assert call["config"].tools is None  # no RAG: fast and cheap
+    assert call["config"].http_options.timeout >= 10000  # Google refuses shorter deadlines
     assert call["config"].safety_settings
 
 
@@ -218,6 +219,23 @@ def test_out_of_scope_question_never_reaches_the_main_model(monkeypatch):
     monkeypatch.setattr(geminiService, "generate", lambda *args: pytest.fail("main model called"))
 
     assert chatService.ChatService().answer([], "Qual a idade do Brad Pitt?") == guardService.OUT_OF_SCOPE_ANSWER
+
+
+def test_scope_check_time_counts_against_the_answer_deadline(monkeypatch):
+    clock = {"now": 100.0}
+    monkeypatch.setattr(chatService.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(chatService, "GEMINI_DEADLINE_MS", 50000)
+
+    def slow_check(*args):
+        clock["now"] += 8
+        return True
+
+    sent = {}
+    monkeypatch.setattr(guardService, "is_in_scope", slow_check)
+    monkeypatch.setattr(geminiService, "generate", lambda contents, instruction, deadline: sent.setdefault("deadline", deadline) and "ok")
+
+    chatService.ChatService().answer([], "O que é busca binária?")
+    assert sent["deadline"] == 150.0  # counted from before the check, not after it
 
 
 def test_in_scope_answer_goes_through_the_answer_check(monkeypatch):

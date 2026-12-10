@@ -55,6 +55,9 @@ GEMINI_DEADLINE_MS = int(os.environ.get("GEMINI_DEADLINE_MS", "50000"))
 # about the course (see src/service/guardService.py). Set to "false" to turn it off,
 # for example to save quota while testing.
 GEMINI_GUARD_ENABLED = os.environ.get("GEMINI_GUARD_ENABLED", "true").strip().lower() != "false"
-GEMINI_GUARD_MODEL = os.environ.get("GEMINI_GUARD_MODEL", "gemini-3.5-flash-lite")
-# Kept short: the check plus GEMINI_DEADLINE_MS must stay under the front's 60 s.
-GEMINI_GUARD_TIMEOUT_MS = int(os.environ.get("GEMINI_GUARD_TIMEOUT_MS", "5000"))
+# Not one of GEMINI_MODELS: each model has its own per-minute limit on the free tier, so the
+# check doesn't use up the requests of the model that answers.
+GEMINI_GUARD_MODEL = os.environ.get("GEMINI_GUARD_MODEL", "gemini-3.1-flash-lite")
+# 10 s is the shortest deadline Google accepts. It counts against GEMINI_DEADLINE_MS, so the
+# check plus the answer still reach the front within its 60 s.
+GEMINI_GUARD_TIMEOUT_MS = int(os.environ.get("GEMINI_GUARD_TIMEOUT_MS", "10000"))

@@ -1,8 +1,10 @@
 """LisBOT's rules: the professor's methodology and how a conversation becomes a Gemini request."""
+import time
 from pathlib import Path
 
 from google.genai import types
 
+from src.core.config import GEMINI_DEADLINE_MS
 from src.domain.ImageDomain import Image
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
@@ -29,6 +31,8 @@ class ChatService:
         conversation's previous interactions. `question` may be empty when there is an image.
         Questions outside the course get a fixed refusal without reaching the main model, and
         the answer is checked before it is returned (see guardService)."""
+        # One budget for the scope check and the answer, so together they reach the front in time.
+        deadline = time.monotonic() + GEMINI_DEADLINE_MS / 1000
         if not guardService.is_in_scope(history, question, image):
             return guardService.OUT_OF_SCOPE_ANSWER
 
@@ -44,5 +48,5 @@ class ChatService:
         if question:
             parts.append(types.Part(text=question))
         contents.append(types.Content(role="user", parts=parts))
-        answer = geminiService.generate(contents, METHODOLOGY)
+        answer = geminiService.generate(contents, METHODOLOGY, deadline)
         return guardService.check_answer(answer, METHODOLOGY)
