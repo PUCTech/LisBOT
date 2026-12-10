@@ -48,3 +48,13 @@ GEMINI_FILE_SEARCH_STORE = os.environ.get("GEMINI_FILE_SEARCH_STORE", "")
 # the answer (or the error) must reach the front before its 60 s limit.
 GEMINI_TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "30000"))
 GEMINI_DEADLINE_MS = int(os.environ.get("GEMINI_DEADLINE_MS", "50000"))
+
+
+# ---------- Guardrails ----------
+# Before the main answer, a quick call to a cheap model checks that the question is
+# about the course (see src/service/guardService.py). Set to "false" to turn it off,
+# for example to save quota while testing.
+GEMINI_GUARD_ENABLED = os.environ.get("GEMINI_GUARD_ENABLED", "true").strip().lower() != "false"
+GEMINI_GUARD_MODEL = os.environ.get("GEMINI_GUARD_MODEL", "gemini-3.5-flash-lite")
+# Kept short: the check plus GEMINI_DEADLINE_MS must stay under the front's 60 s.
+GEMINI_GUARD_TIMEOUT_MS = int(os.environ.get("GEMINI_GUARD_TIMEOUT_MS", "5000"))

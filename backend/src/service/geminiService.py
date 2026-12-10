@@ -2,6 +2,7 @@
 
 No LisBOT rules live here (those are in chatService); this module only knows how to call Google.
 """
+import json
 import logging
 import time
 
@@ -29,6 +30,29 @@ class GeminiUnavailableError(Exception):
 class GeminiRequestError(Exception):
     """Our call is wrong: missing or invalid key, unknown model."""
 
+class GeminiBlockedError(Exception):
+    """Google's safety filters blocked the question or the answer."""
+
+
+# Google's safety filters are off by default on Gemini 2.5 and 3 models. The app is
+# for students, so content with a medium or high chance of being harmful is blocked.
+SAFETY_SETTINGS = [
+    types.SafetySetting(category=category, threshold=types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE)
+    for category in (
+        types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+        types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+        types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+        types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+    )
+]
+
+# Finish reasons that mean "a filter stopped the answer", not "the model failed".
+_BLOCKED_FINISH_REASONS = {
+    types.FinishReason.SAFETY,
+    types.FinishReason.PROHIBITED_CONTENT,
+    types.FinishReason.BLOCKLIST,
+    types.FinishReason.SPII,
+}
 
 _client: genai.Client | None = None
 
@@ -59,6 +83,15 @@ def _tools() -> list[types.Tool] | None:
         )
     ]
 
+def _blocked_reason(response) -> str | None:
+    """Why the filters blocked this response, or None if they didn't."""
+    feedback = getattr(response, "prompt_feedback", None)
+    if feedback is not None and feedback.block_reason:
+        return f"question blocked: {feedback.block_reason}"
+    for candidate in getattr(response, "candidates", None) or []:
+        if candidate.finish_reason in _BLOCKED_FINISH_REASONS:
+            return f"answer blocked: {candidate.finish_reason}"
+    return None
 
 def generate(contents: list[types.Content], system_instruction: str) -> str:
     """Returns the model's answer, trying each model in GEMINI_MODELS until one answers."""
@@ -73,6 +106,7 @@ def generate(contents: list[types.Content], system_instruction: str) -> str:
         config = types.GenerateContentConfig(
             system_instruction=system_instruction,
             tools=_tools(),
+            safety_settings=SAFETY_SETTINGS,
             http_options=types.HttpOptions(
                 timeout=min(GEMINI_TIMEOUT_MS, remaining_ms),
                 retry_options=types.HttpRetryOptions(attempts=1),
@@ -95,9 +129,53 @@ def generate(contents: list[types.Content], system_instruction: str) -> str:
             logger.warning("Gemini model %s did not answer", model, exc_info=True)
             continue
 
+        reason = _blocked_reason(response)
+        if reason:
+            # Every model applies the same filters, so trying the next one won't help.
+            logger.warning("Gemini model %s %s", model, reason)
+            raise GeminiBlockedError(reason)
+
         if response.text:
             return response.text
-        # Empty answer (for example, blocked by a safety filter): try the next model.
         logger.warning("Gemini model %s returned an empty answer", model)
 
     raise GeminiUnavailableError("No Gemini model answered.")
+
+
+def classify(
+    contents: list[types.Content],
+    system_instruction: str,
+    schema: dict,
+    model: str,
+    timeout_ms: int,
+) -> dict:
+    """One quick call whose answer must be JSON following `schema`: used for checks, not for
+    answering the student. No fallback to other models and no RAG, so it stays fast and cheap."""
+    client = _get_client()
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        response_mime_type="application/json",
+        response_json_schema=schema,
+        temperature=0,
+        safety_settings=SAFETY_SETTINGS,
+        http_options=types.HttpOptions(
+            timeout=timeout_ms,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    )
+    try:
+        response = client.models.generate_content(model=model, contents=contents, config=config)
+    except errors.ClientError as error:
+        if error.code == 429:
+            raise GeminiUnavailableError(f"{model} out of quota") from error
+        raise GeminiRequestError(str(error)) from error
+    except Exception as error:  # overload, timeout or network failure
+        raise GeminiUnavailableError(f"{model} did not answer") from error
+
+    reason = _blocked_reason(response)
+    if reason:
+        raise GeminiBlockedError(reason)
+    try:
+        return json.loads(response.text)
+    except (TypeError, ValueError) as error:
+        raise GeminiUnavailableError(f"{model} did not return JSON") from error
