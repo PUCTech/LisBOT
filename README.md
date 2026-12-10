@@ -1,7 +1,7 @@
 # LisBOT
 
 ## Objetivo:
-pass
+Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que tira dúvidas, constrói e corrige pseudocódigo no formato das disciplinas de algoritmos, a partir de texto ou de fotos.
 
 ## Resumo:
 1. **Qual o problema que vocês querem resolver?** Buscamos auxiliar alunos da área da computação em seus estudos de algoritmos, com enfoque na construção e correção de pseudocódigo.
@@ -22,10 +22,10 @@ pass
 | ORM | SQLAlchemy |
 | Banco de dados | PostgreSQL (Supabase) |
 | IA | Gemini via Google AI Studio |
-| Containers | Docker + Docker Compose |
-| CI/CD | GitHub Actions |
-| Testes de API | pytest + coleção Postman |
-| Deploy | Vercel (frontend) · Render (backend) |
+| Containers | Docker + Docker Compose (planejado) |
+| CI/CD | GitHub Actions (planejado) |
+| Testes de API | pytest |
+| Deploy | Vercel (frontend) · Render (backend) (planejado) |
 | Versionamento | Git + GitHub |
 
 ## Andamento:
@@ -45,8 +45,8 @@ pass
 backend/
 ├── requirements.txt
 ├── conhecimento/
-│   ├── metodologia.md   # instruções do bot (regras e pseudocódigo da profa. Lisbete)
-│   └── pdfs/            # PDFs da professora (fora do git, ver "RAG")
+│   ├── metodologia.md   # instruções do bot (regras e pseudocódigo da disciplina)
+│   └── pdfs/            # PDFs da disciplina (fora do git, ver "RAG")
 ├── scripts/             # preparam e indexam o material do RAG
 ├── src/
 │   ├── main.py          # app FastAPI (CORS, rotas, /health)
@@ -86,7 +86,7 @@ Requer Python 3.10 ou superior.
    | `GEMINI_GUARD_ENABLED` | Liga o filtro de escopo, que recusa perguntas fora da disciplina antes de chamar o modelo principal (padrão: `true`; `false` economiza cota em testes) |
    | `GEMINI_GUARD_MODEL` | Modelo do filtro (padrão: `gemini-3.1-flash-lite`). Use um que não esteja em `GEMINI_MODELS`, para não gastar o limite por minuto do modelo que responde |
    | `GEMINI_GUARD_TIMEOUT_MS` | Tempo máximo do filtro, em ms (padrão e mínimo aceito pelo Google: 10000). Conta dentro do `GEMINI_DEADLINE_MS`. Se o filtro falhar, a pergunta passa e só o prompt segura |
-   | `GEMINI_FILE_SEARCH_STORE` | Índice do material da professora, gerado pelo `indexarMaterial.py` (ver "RAG"). Vazio = responde sem o material |
+   | `GEMINI_FILE_SEARCH_STORE` | Índice do material da disciplina, gerado pelo `indexarMaterial.py` (ver "RAG"). Vazio = responde sem o material |
 
    O `.env` nunca deve ser commitado (já está no `.gitignore`).
 
@@ -134,7 +134,7 @@ Cada usuário só acessa as próprias conversas; a conversa de outro usuário re
 
 ## RAG:
 
-O bot consulta o material da profa. Lisbete pelo **File Search** do Gemini: o Google guarda o índice e busca os trechos relevantes a cada pergunta. Os PDFs ficam fora do git; peça a pasta ao grupo.
+O bot consulta o material da disciplina pelo **File Search** do Gemini: o Google guarda o índice e busca os trechos relevantes a cada pergunta. Os PDFs ficam fora do git; peça a pasta ao grupo.
 
 O índice pertence ao projeto do Google da chave que o criou. Usando a chave do projeto, basta colocar o `GEMINI_FILE_SEARCH_STORE` no `.env`. Para criar um índice novo (outra chave ou material novo), a partir da raiz do repositório:
 
@@ -154,6 +154,7 @@ pytest
 
 - `tests/test_api.py` testa as rotas com repositórios falsos em memória, sem usar o banco.
 - `tests/test_messages.py` testa a rota de mensagens, o `chatService` e o `geminiService` com o Gemini falso: não usa chave nem internet.
+- `tests/test_guard.py` testa o filtro de escopo e os filtros de segurança, também com o Gemini falso.
 - `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
   - dependem do usuário 1 e da conversa 1, que não devem ser apagados;
   - apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.
