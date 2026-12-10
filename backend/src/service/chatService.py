@@ -3,6 +3,7 @@ from pathlib import Path
 
 from google.genai import types
 
+from src.domain.ImageDomain import Image
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
 from src.service import geminiService
@@ -23,13 +24,19 @@ def _to_content(message: Message) -> types.Content:
 
 class ChatService:
 
-    def answer(self, history: list[Interaction], question: str) -> str:
-        """Answers `question` in the context of the conversation's previous interactions."""
+    def answer(self, history: list[Interaction], question: str, image: Image | None = None) -> str:
+        """Answers `question` (and the attached image, if any) in the context of the
+        conversation's previous interactions. `question` may be empty when there is an image."""
         contents = []
         answered = [interaction for interaction in history if interaction.answer is not None]
         for interaction in answered[-MAX_HISTORY_INTERACTIONS:]:
             contents.append(_to_content(interaction.question))
             contents.append(_to_content(interaction.answer))
 
-        contents.append(_to_content(Message(role=MessageRole.USER, content=question)))
+        parts = []
+        if image is not None:
+            parts.append(types.Part.from_bytes(data=image.data, mime_type=image.mime_type))
+        if question:
+            parts.append(types.Part(text=question))
+        contents.append(types.Content(role="user", parts=parts))
         return geminiService.generate(contents, METHODOLOGY)

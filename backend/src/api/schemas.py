@@ -3,9 +3,14 @@
 Kept apart from src.domain so the API never exposes internal fields
 (such as the user's password hash) by accident.
 """
-from pydantic import BaseModel, Field, field_validator
+import base64
+import binascii
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src.domain.ConversationDomain import Conversation
+from src.domain.ImageDomain import Image
 from src.domain.MessageDomain import MessageRole
 from src.domain.UserDomain import User
 
@@ -71,15 +76,50 @@ class InteractionResponse(BaseModel):
 MAX_MESSAGE_CHARS = 4000
 
 
-class SendMessageRequest(BaseModel):
-    content: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+# A phone photo, after the front shrinks it, is well under this; Gemini accepts up to 20 MB inline.
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
-    @field_validator("content")
-    @classmethod
-    def not_blank(cls, content: str) -> str:
-        if not content.strip():
+# What each format's file starts with, so a renamed file of another kind is refused.
+_IMAGE_SIGNATURES = {
+    "image/png": lambda data: data.startswith(b"\x89PNG\r\n\x1a\n"),
+    "image/jpeg": lambda data: data.startswith(b"\xff\xd8\xff"),
+    "image/webp": lambda data: data[:4] == b"RIFF" and data[8:12] == b"WEBP",
+}
+
+
+class ImageRequest(BaseModel):
+    mime_type: Literal["image/png", "image/jpeg", "image/webp"]
+    # Base64, without the "data:image/...;base64," prefix.
+    data: str = Field(max_length=MAX_IMAGE_BYTES * 4 // 3 + 4)
+
+    def to_domain(self) -> Image:
+        return Image(data=base64.b64decode(self.data), mime_type=self.mime_type)
+
+    @model_validator(mode="after")
+    def valid_image(self) -> "ImageRequest":
+        try:
+            data = base64.b64decode(self.data, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("Image data must be base64.")
+        if not data:
+            raise ValueError("Image is empty.")
+        if len(data) > MAX_IMAGE_BYTES:
+            raise ValueError("Image is larger than 5 MB.")
+        if not _IMAGE_SIGNATURES[self.mime_type](data):
+            raise ValueError(f"Image is not a valid {self.mime_type}.")
+        return self
+
+
+class SendMessageRequest(BaseModel):
+    # May be empty when an image is attached: the image is the question.
+    content: str = Field(default="", max_length=MAX_MESSAGE_CHARS)
+    image: ImageRequest | None = None
+
+    @model_validator(mode="after")
+    def not_blank(self) -> "SendMessageRequest":
+        if not self.content.strip() and self.image is None:
             raise ValueError("Message must not be blank.")
-        return content
+        return self
 
 
 class ConversationSummary(BaseModel):
