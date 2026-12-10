@@ -43,5 +43,8 @@ GEMINI_MODELS = [
 # Created by backend/scripts/indexarMaterial.py.
 GEMINI_FILE_SEARCH_STORE = os.environ.get("GEMINI_FILE_SEARCH_STORE", "")
 
-# Per call, in milliseconds.
-GEMINI_TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "10000"))
+# In milliseconds. A full solution with RAG takes ~25 s, so one model may use up to
+# GEMINI_TIMEOUT_MS, and all the models together never more than GEMINI_DEADLINE_MS:
+# the answer (or the error) must reach the front before its 60 s limit.
+GEMINI_TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "30000"))
+GEMINI_DEADLINE_MS = int(os.environ.get("GEMINI_DEADLINE_MS", "50000"))

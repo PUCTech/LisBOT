@@ -70,3 +70,4 @@ para i de 1 até n repita
 
 - Não use palavras de fechamento (`fimse`, `fimpara`, `fimenquanto`): o bloco é indicado só pela indentação, com 2 espaços por nível.
 - Texto explicativo em markdown, fora do bloco.
+- Não use LaTeX nem fórmulas entre `$`: o chat não as exibe. Escreva os símbolos direto no texto (`n ≥ 1`, `←`, `≠`) ou em código (`s ← s + i`).
