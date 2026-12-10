@@ -43,29 +43,27 @@ Pontos que costumam dar problema:
   Confira o limite do seu plano na Vercel; se for menor, reduza os dois valores.
 - **Tamanho da imagem.** O navegador reduz a foto para até 900 KB (limite de
   1 MB de uma Server Action). Está abaixo do limite de 4,5 MB de corpo da Vercel.
-- **Banco do back.** Se o back também rodar em serverless, SQLite em arquivo
-  não persiste. Use um banco gerenciado (por exemplo Postgres).
 - **Chave do Gemini** fica só no back, nunca no front nem em `NEXT_PUBLIC_*`.
 - **Modo simulado em produção** (`USE_MOCKS=true`) serve só para demonstração:
   na Vercel os dados em memória não são confiáveis entre requisições.
 
-## 4. O que o back-end ainda precisa garantir
+## 4. Segurança no back-end
 
-O front confere a sessão, mas **não substitui** estes pontos:
+O front confere a sessão, mas a proteção de verdade fica no back. Situação atual:
 
-- guardar a senha com hash (bcrypt ou argon2);
-- token com expiração (o front trata o `401` levando ao login);
-- filtrar **todas** as rotas pelo dono do token;
-- limitar tentativas de login;
-- validar tipo (pelos bytes) e tamanho da imagem de novo;
-- nunca devolver a chave nem erros internos do Gemini ao aluno.
+- [x] senha guardada com hash (argon2);
+- [x] token com expiração (o front trata o `401` levando ao login);
+- [x] todas as rotas filtradas pelo dono do token (a conversa de outro usuário dá `404`);
+- [x] tipo (pelos bytes) e tamanho da imagem conferidos de novo;
+- [x] a chave e os erros internos do Gemini nunca chegam ao aluno;
+- [ ] limitar tentativas de login (ainda não existe).
 
 ## 5. Checklist depois do deploy
 
 - [ ] Cadastro e login funcionam; sair e entrar de novo também.
 - [ ] Pergunta em "Nova conversa" cria a conversa e mostra pseudocódigo.
-- [ ] Foto grande do celular é enviada e continua visível depois de recarregar.
-- [ ] Renomear, arquivar e excluir refletem na barra lateral.
+- [ ] Foto grande do celular é enviada e respondida; depois de recarregar, aparece "Imagem (não salva)".
+- [ ] Arquivar move a conversa para "Arquivadas" na barra lateral.
 - [ ] Com dois usuários, um não abre a conversa do outro (`/chat/N` dá "não existe").
 - [ ] Derrubar o back por um minuto não quebra o app (mostra aviso, não tela branca).
 - [ ] Reiniciar o back (token invalida) leva ao login, em vez de ficar preso.
