@@ -11,7 +11,7 @@ from src.domain.ImageDomain import Image
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
 from src.main import app
-from src.service import chatService, geminiService
+from src.service import chatService, geminiService, guardService
 from src.service.geminiService import GeminiRequestError, GeminiUnavailableError
 from test_api import FakeChatRepo, FakeUserRepo, register_and_login
 
@@ -35,6 +35,10 @@ class FakeChatService:
             raise self.error
         return f"resposta para: {question}"
 
+@pytest.fixture(autouse=True)
+def no_scope_check(monkeypatch):
+    # The scope check would call Google for real when the .env has a key; it has its own tests.
+    monkeypatch.setattr(guardService, "is_in_scope", lambda *args: True)
 
 @pytest.fixture
 def fakes():
