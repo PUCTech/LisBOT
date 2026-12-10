@@ -25,6 +25,31 @@ class GeminiRequestError(Exception):
     """Our call is wrong: missing or invalid key, unknown model, quota exceeded."""
 
 
+
+class GeminiBlockedError(Exception):
+    """Google's safety filters blocked the question or the answer."""
+
+
+# Google's safety filters are off by default on Gemini 2.5 and 3 models. The app is
+# for students, so content with a medium or high chance of being harmful is blocked.
+SAFETY_SETTINGS = [
+    types.SafetySetting(category=category, threshold=types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE)
+    for category in (
+        types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+        types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+        types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+        types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+    )
+]
+
+# Finish reasons that mean "a filter stopped the answer", not "the model failed".
+_BLOCKED_FINISH_REASONS = {
+    types.FinishReason.SAFETY,
+    types.FinishReason.PROHIBITED_CONTENT,
+    types.FinishReason.BLOCKLIST,
+    types.FinishReason.SPII,
+}
+
 _client: genai.Client | None = None
 
 
@@ -54,11 +79,24 @@ def _tools() -> list[types.Tool] | None:
         )
     ]
 
+def _blocked_reason(response) -> str | None:
+    """Why the filters blocked this response, or None if they didn't."""
+    feedback = response.prompt_feedback
+    if feedback is not None and feedback.block_reason:
+        return f"question blocked: {feedback.block_reason}"
+    for candidate in response.candidates or []:
+        if candidate.finish_reason in _BLOCKED_FINISH_REASONS:
+            return f"answer blocked: {candidate.finish_reason}"
+    return None
 
 def generate(contents: list[types.Content], system_instruction: str) -> str:
     """Returns the model's answer, trying each model in GEMINI_MODELS until one answers."""
     client = _get_client()
-    config = types.GenerateContentConfig(system_instruction=system_instruction, tools=_tools())
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        tools=_tools(),
+        safety_settings=SAFETY_SETTINGS,
+    )
 
     for model in GEMINI_MODELS:
         try:
@@ -74,9 +112,14 @@ def generate(contents: list[types.Content], system_instruction: str) -> str:
             logger.warning("Gemini model %s did not answer", model, exc_info=True)
             continue
 
+        reason = _blocked_reason(response)
+        if reason:
+            # Every model applies the same filters, so trying the next one won't help.
+            logger.warning("Gemini model %s %s", model, reason)
+            raise GeminiBlockedError(reason)
+
         if response.text:
             return response.text
-        # Empty answer (for example, blocked by a safety filter): try the next model.
         logger.warning("Gemini model %s returned an empty answer", model)
 
     raise GeminiUnavailableError("No Gemini model answered.")

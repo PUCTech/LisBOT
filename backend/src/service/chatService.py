@@ -16,6 +16,11 @@ MAX_HISTORY_INTERACTIONS = 10
 
 _GEMINI_ROLE = {MessageRole.USER: "user", MessageRole.MODEL: "model"}
 
+# Shown (and saved) instead of an answer when the safety filters block the question or the answer.
+BLOCKED_ANSWER = (
+    "Não posso ajudar com esse pedido. "
+    "Se tiver uma dúvida sobre Algoritmos, é só perguntar."
+)
 
 def _to_content(message: Message) -> types.Content:
     return types.Content(role=_GEMINI_ROLE[message.role], parts=[types.Part(text=message.content)])

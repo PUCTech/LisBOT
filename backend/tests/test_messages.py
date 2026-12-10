@@ -2,7 +2,8 @@
 no database, no API key and no network are used."""
 import pytest
 from fastapi.testclient import TestClient
-from google.genai import errors
+from src.service.geminiService import GeminiBlockedError, GeminiRequestError, GeminiUnavailableError
+from google.genai import errors, types
 
 from src.api.deps import get_chat_repo, get_chat_service, get_user_repo
 from src.domain.InteractionDomain import Interaction
@@ -130,6 +131,15 @@ def test_gemini_failure_returns_generic_error_and_saves_nothing(client, headers,
     assert "AQ.secret" not in response.text and "quota" not in response.text
     assert chat_repo.conversations[1].messages == {}
 
+def test_blocked_question_gets_a_refusal_that_is_saved(client, headers, fakes):
+    chat_repo, chat_service = fakes
+    chat_service.error = GeminiBlockedError("question blocked: SAFETY")
+
+    response = send(client, headers, "pergunta ofensiva")
+
+    assert response.status_code == 201
+    assert response.json()["answer"]["content"] == chatService.BLOCKED_ANSWER
+    assert chat_repo.conversations[1].messages[0].answer.content == chatService.BLOCKED_ANSWER
 
 # ---------- chatService ----------
 
@@ -175,8 +185,12 @@ def test_chat_service_limits_history(monkeypatch):
 # ---------- geminiService ----------
 
 class _Response:
-    def __init__(self, text):
+    def __init__(self, text, prompt_block=None, finish_reason=types.FinishReason.STOP):
         self.text = text
+        self.prompt_feedback = (
+            types.GenerateContentResponsePromptFeedback(block_reason=prompt_block) if prompt_block else None
+        )
+        self.candidates = [types.Candidate(finish_reason=finish_reason)]
 
 
 class _FakeModels:
@@ -185,10 +199,11 @@ class _FakeModels:
 
     def generate_content(self, model, contents, config):
         self.tried.append(model)
+        self.config = config
         outcome = self.outcomes[model]
         if isinstance(outcome, Exception):
             raise outcome
-        return _Response(outcome)
+        return outcome if isinstance(outcome, _Response) else _Response(outcome)
 
 
 def _use_fake_client(monkeypatch, outcomes):
@@ -237,3 +252,32 @@ def test_gemini_without_api_key_is_a_request_error(monkeypatch):
 
     with pytest.raises(GeminiRequestError):
         geminiService.generate([], "instrução")
+
+
+def test_gemini_sends_safety_settings(monkeypatch):
+    models = _use_fake_client(monkeypatch, {"modelo-a": "resposta"})
+
+    geminiService.generate([], "instrução")
+
+    categories = {setting.category for setting in models.config.safety_settings}
+    assert types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT in categories
+    assert all(
+        setting.threshold == types.HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE
+        for setting in models.config.safety_settings
+    )
+
+
+@pytest.mark.parametrize(
+    "blocked",
+    [
+        _Response(None, prompt_block=types.BlockedReason.SAFETY),
+        _Response(None, finish_reason=types.FinishReason.SAFETY),
+        _Response(None, finish_reason=types.FinishReason.PROHIBITED_CONTENT),
+    ],
+)
+def test_gemini_blocked_raises_without_trying_other_models(monkeypatch, blocked):
+    models = _use_fake_client(monkeypatch, {"modelo-a": blocked, "modelo-b": "resposta"})
+
+    with pytest.raises(GeminiBlockedError):
+        geminiService.generate([], "instrução")
+    assert models.tried == ["modelo-a"]
