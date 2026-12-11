@@ -1,0 +1,55 @@
+# Sobe o LisBOT inteiro na máquina: banco Postgres próprio, API e front-end.
+#   docker compose up --build
+# Depois abra http://localhost:3000. Sem a chave do Gemini no .env da raiz,
+# tudo funciona menos as respostas do bot.
+#
+# O banco daqui é local e vazio (só o usuário e a conversa de teste do
+# backend/schema.sql); não é o Supabase do grupo.
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: lisbot
+      POSTGRES_PASSWORD: lisbot
+      POSTGRES_DB: lisbot
+    volumes:
+      - db-data:/var/lib/postgresql
+      # Roda só na primeira vez, com o volume vazio.
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lisbot -d lisbot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    # Chave do Gemini e demais configurações, se o .env da raiz existir.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Estas vencem o que estiver no .env: o banco é o do container "db".
+      DATABASE_URL: postgresql+psycopg2://lisbot:lisbot@db:5432/lisbot
+      DB_SSLMODE: disable
+      CORS_ORIGINS: http://localhost:3000
+      JWT_SECRET: ${JWT_SECRET:-segredo-so-para-desenvolvimento-local-troque-em-producao}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_URL: http://backend:8000
+      AUTH_SECRET: ${AUTH_SECRET:-segredo-so-para-desenvolvimento-local}
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  db-data:

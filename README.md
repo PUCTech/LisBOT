@@ -22,8 +22,8 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 | ORM | SQLAlchemy |
 | Banco de dados | PostgreSQL (Supabase) |
 | IA | Gemini via Google AI Studio |
-| Containers | Docker + Docker Compose (planejado) |
-| CI/CD | GitHub Actions (planejado) |
+| Containers | Docker + Docker Compose |
+| CI/CD | GitHub Actions |
 | Testes de API | pytest |
 | Deploy | Vercel (frontend) · Render (backend) (planejado) |
 | Versionamento | Git + GitHub |
@@ -37,7 +37,25 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 - [x] Envio de fotos (multimodal; a imagem não é guardada)
 - [x] Frontend Next.js ligado à API (login, conversas, pseudocódigo no formato da disciplina, imagem)
 - [x] RAG com o material das disciplinas de algoritmos (File Search do Gemini)
-- [ ] Docker, CI (GitHub Actions) e deploy
+- [x] Docker (`docker compose up`)
+- [x] CI (GitHub Actions): testes do backend e lint/tipos/build do frontend
+- [ ] Deploy
+
+## Rodar com Docker:
+
+Precisa só do [Docker](https://docs.docker.com/get-docker/). Na raiz do repositório:
+
+```bash
+docker compose up --build
+```
+
+Abra <http://localhost:3000> e crie uma conta. O compose sobe três containers:
+
+- `db`: um Postgres **local e vazio**, criado pelo `backend/schema.sql` (não é o Supabase do grupo). Os dados ficam no volume `db-data`; `docker compose down -v` apaga tudo.
+- `backend`: a API em <http://localhost:8000>.
+- `frontend`: o site em <http://localhost:3000>.
+
+Para o bot responder, ponha a `GEMINI_API_KEY` (e o `GEMINI_FILE_SEARCH_STORE`, se tiver) no `.env` da raiz: o compose lê esse arquivo, mas sempre usa o banco do container, e não o `DATABASE_URL` dele. Sem a chave, o resto funciona e as perguntas dão erro `502`.
 
 ## Estrutura do backend:
 
@@ -177,3 +195,5 @@ pytest
 - `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
   - dependem do usuário 1 e da conversa 1, que não devem ser apagados;
   - apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.
+
+O GitHub Actions (`.github/workflows/ci.yml`) roda tudo isso a cada PR e a cada push no `main`, com Python 3.11 e 3.14. Lá os testes de banco usam um Postgres descartável criado pelo `backend/schema.sql`, nunca o Supabase do grupo, e nenhum segredo é necessário. O mesmo workflow roda lint, checagem de tipos e build do frontend.
