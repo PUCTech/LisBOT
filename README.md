@@ -22,7 +22,7 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 | ORM | SQLAlchemy |
 | Banco de dados | PostgreSQL (Supabase) |
 | IA | Gemini via Google AI Studio |
-| Containers | Docker + Docker Compose (planejado) |
+| Containers | Docker + Docker Compose |
 | CI/CD | GitHub Actions (planejado) |
 | Testes de API | pytest |
 | Deploy | Vercel (frontend) · Render (backend) (planejado) |
@@ -37,7 +37,24 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 - [x] Envio de fotos (multimodal; a imagem não é guardada)
 - [x] Frontend Next.js ligado à API (login, conversas, pseudocódigo no formato da disciplina, imagem)
 - [x] RAG com o material das disciplinas de algoritmos (File Search do Gemini)
-- [ ] Docker, CI (GitHub Actions) e deploy
+- [x] Docker (`docker compose up`)
+- [ ] CI (GitHub Actions) e deploy
+
+## Rodar com Docker:
+
+Precisa só do [Docker](https://docs.docker.com/get-docker/). Na raiz do repositório:
+
+```bash
+docker compose up --build
+```
+
+Abra <http://localhost:3000> e crie uma conta. O compose sobe três containers:
+
+- `db`: um Postgres **local e vazio**, criado pelo `backend/schema.sql` (não é o Supabase do grupo). Os dados ficam no volume `db-data`; `docker compose down -v` apaga tudo.
+- `backend`: a API em <http://localhost:8000>.
+- `frontend`: o site em <http://localhost:3000>.
+
+Para o bot responder, ponha a `GEMINI_API_KEY` (e o `GEMINI_FILE_SEARCH_STORE`, se tiver) no `.env` da raiz: o compose lê esse arquivo, mas sempre usa o banco do container, e não o `DATABASE_URL` dele. Sem a chave, o resto funciona e as perguntas dão erro `502`.
 
 ## Estrutura do backend:
 
