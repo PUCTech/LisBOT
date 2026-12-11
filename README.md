@@ -23,7 +23,7 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 | Banco de dados | PostgreSQL (Supabase) |
 | IA | Gemini via Google AI Studio |
 | Containers | Docker + Docker Compose |
-| CI/CD | GitHub Actions (planejado) |
+| CI/CD | GitHub Actions |
 | Testes de API | pytest |
 | Deploy | Vercel (frontend) · Render (backend) (planejado) |
 | Versionamento | Git + GitHub |
@@ -38,7 +38,8 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 - [x] Frontend Next.js ligado à API (login, conversas, pseudocódigo no formato da disciplina, imagem)
 - [x] RAG com o material das disciplinas de algoritmos (File Search do Gemini)
 - [x] Docker (`docker compose up`)
-- [ ] CI (GitHub Actions) e deploy
+- [x] CI (GitHub Actions): testes do backend e lint/tipos/build do frontend
+- [ ] Deploy
 
 ## Rodar com Docker:
 
@@ -194,3 +195,5 @@ pytest
 - `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
   - dependem do usuário 1 e da conversa 1, que não devem ser apagados;
   - apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.
+
+O GitHub Actions (`.github/workflows/ci.yml`) roda tudo isso a cada PR e a cada push no `main`, com Python 3.11 e 3.14. Lá os testes de banco usam um Postgres descartável criado pelo `backend/schema.sql`, nunca o Supabase do grupo, e nenhum segredo é necessário. O mesmo workflow roda lint, checagem de tipos e build do frontend.
