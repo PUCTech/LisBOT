@@ -14,12 +14,14 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
-# 3. Só o necessário para rodar.
+# 3. Só o necessário para rodar. O next.config.ts precisa vir junto: sem ele o
+#    next start roda sem o cacheComponents do build e as páginas de quem está
+#    logado dão erro 500.
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1
-COPY --from=build --chown=node:node /app/package.json ./
+COPY --from=build --chown=node:node /app/package.json /app/next.config.ts ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/public ./public
