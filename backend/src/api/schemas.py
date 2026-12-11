@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src.domain.ConversationDomain import Conversation
 from src.domain.ImageDomain import Image
+from src.service.latexCleaner import remove_latex
 from src.domain.MessageDomain import MessageRole
 from src.domain.UserDomain import User
 
@@ -64,6 +65,13 @@ class CreateConversationRequest(BaseModel):
 class MessageResponse(BaseModel):
     role: MessageRole
     content: str
+
+    @model_validator(mode="after")
+    def plain_answer(self) -> "MessageResponse":
+        # Answers saved before the LaTeX cleanup (chatService) still had $n$: clean them on the way out.
+        if self.role == MessageRole.MODEL:
+            self.content = remove_latex(self.content)
+        return self
 
 
 class InteractionResponse(BaseModel):
