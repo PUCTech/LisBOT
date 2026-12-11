@@ -6,7 +6,7 @@ FastAPI e o token de login nunca chegam ao navegador.
 
 ## Rodar localmente
 
-Com o back-end rodando em `http://localhost:8000` (ver o README da raiz):
+Requer Node.js 20.9 ou superior. Com o back-end rodando em `http://localhost:8000` (ver o README da raiz):
 
 ```bash
 cd frontend
