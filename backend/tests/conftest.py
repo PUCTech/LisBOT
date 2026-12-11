@@ -7,6 +7,16 @@ import pytest
 # environment, and load_dotenv doesn't override this one.
 os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-use-0123456789")
 
+@pytest.fixture(autouse=True)
+def _fresh_login_limiter():
+    """Wrong-password counts kept in memory must not leak from one test to the next."""
+    from src.core.loginLimiter import login_limiter
+
+    login_limiter.clear()
+    yield
+    login_limiter.clear()
+
+
 # The repo tests use the team's shared database. They rely on user 1 and
 # conversation 1 already existing, and must leave everything else as they found it.
 FIXTURE_CONVERSATION_ID = 1
