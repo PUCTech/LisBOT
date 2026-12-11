@@ -77,6 +77,7 @@ MAX_MESSAGE_CHARS = 4000
 
 
 # A phone photo, after the front shrinks it, is well under this; Gemini accepts up to 20 MB inline.
+# The same cap holds for a PDF.
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 # What each format's file starts with, so a renamed file of another kind is refused.
@@ -84,12 +85,16 @@ _IMAGE_SIGNATURES = {
     "image/png": lambda data: data.startswith(b"\x89PNG\r\n\x1a\n"),
     "image/jpeg": lambda data: data.startswith(b"\xff\xd8\xff"),
     "image/webp": lambda data: data[:4] == b"RIFF" and data[8:12] == b"WEBP",
+    "application/pdf": lambda data: data.startswith(b"%PDF-"),
 }
 
 
 class ImageRequest(BaseModel):
-    mime_type: Literal["image/png", "image/jpeg", "image/webp"]
-    # Base64, without the "data:image/...;base64," prefix.
+    """A file attached to the question: an image or a PDF. The field keeps the name `image`
+    so older fronts keep working."""
+
+    mime_type: Literal["image/png", "image/jpeg", "image/webp", "application/pdf"]
+    # Base64, without the "data:...;base64," prefix.
     data: str = Field(max_length=MAX_IMAGE_BYTES * 4 // 3 + 4)
 
     def to_domain(self) -> Image:
@@ -100,18 +105,18 @@ class ImageRequest(BaseModel):
         try:
             data = base64.b64decode(self.data, validate=True)
         except (binascii.Error, ValueError):
-            raise ValueError("Image data must be base64.")
+            raise ValueError("File data must be base64.")
         if not data:
-            raise ValueError("Image is empty.")
+            raise ValueError("File is empty.")
         if len(data) > MAX_IMAGE_BYTES:
-            raise ValueError("Image is larger than 5 MB.")
+            raise ValueError("File is larger than 5 MB.")
         if not _IMAGE_SIGNATURES[self.mime_type](data):
-            raise ValueError(f"Image is not a valid {self.mime_type}.")
+            raise ValueError(f"File is not a valid {self.mime_type}.")
         return self
 
 
 class SendMessageRequest(BaseModel):
-    # May be empty when an image is attached: the image is the question.
+    # May be empty when a file is attached: the file is the question.
     content: str = Field(default="", max_length=MAX_MESSAGE_CHARS)
     image: ImageRequest | None = None
 

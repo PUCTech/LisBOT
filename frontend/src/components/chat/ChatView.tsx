@@ -5,15 +5,16 @@ import { useRouter } from "next/navigation";
 import { PageFrame } from "@/components/layout/PageFrame";
 import { sendMessageAction } from "@/lib/api/actions";
 import { SESSION_EXPIRED_URL } from "@/lib/auth/constants";
-import { isRemembered, rememberImage, withSessionImages } from "@/lib/session-images";
+import { PDF_TYPE } from "@/lib/api/limits";
+import { isRemembered, rememberAttachment, withSessionImages } from "@/lib/session-images";
 import type { Message } from "@/types/message";
 import { ChatMessages } from "./ChatMessages";
 import { Composer, type Restore } from "./Composer";
 import { TypingIndicator } from "./TypingIndicator";
 import { Welcome } from "./Welcome";
 
-/** Ordem da pergunta na conversa e a URL temporária da imagem, para lembrá-la (session-images.ts). */
-type Sent = { questionIndex: number; preview: string | null };
+/** Ordem da pergunta na conversa e o anexo (URL temporária da imagem ou nome do PDF), para lembrá-lo (session-images.ts). */
+type Sent = { questionIndex: number; preview: string | null; pdf?: { name: string } };
 type Failed = Sent & { id: number; text: string; image?: File; error: string };
 
 /**
@@ -95,7 +96,11 @@ export function ChatView({
       const res = await sendMessageAction(convId.current, text, form);
       convId.current = res.conversationId;
       if (res.ok) {
-        if (sent.preview) rememberImage(res.conversationId, sent.questionIndex, sent.preview);
+        if (sent.preview) {
+          rememberAttachment(res.conversationId, sent.questionIndex, { image: { src: sent.preview } });
+        } else if (sent.pdf) {
+          rememberAttachment(res.conversationId, sent.questionIndex, { pdf: sent.pdf });
+        }
         const id = nextId.current++;
         setMessages((m) => [...m, { id, role: "model", content: res.answer }]);
         setAnnouncement("O LisBOT respondeu.");
@@ -117,16 +122,24 @@ export function ChatView({
   function handleSend(text: string, image?: File) {
     if (sending) return;
     const id = nextId.current++;
-    // Mostra a imagem na hora (a versão do servidor só chega ao recarregar).
-    const preview = image ? URL.createObjectURL(image) : null;
+    // Mostra a imagem na hora (o back não a guarda). Do PDF, só o nome.
+    const isPdf = image?.type === PDF_TYPE;
+    const preview = image && !isPdf ? URL.createObjectURL(image) : null;
+    const pdf = image && isPdf ? { name: image.name } : undefined;
     if (preview) previews.current.push(preview);
     const questionIndex = messages.filter((m) => m.role === "user" && m.id !== failed?.id).length;
     // Enviar algo novo descarta uma mensagem que tinha falhado.
     setMessages((m) => [
       ...m.filter((x) => x.id !== failed?.id),
-      { id, role: "user", content: text, ...(preview ? { image: { src: preview } } : {}) },
+      {
+        id,
+        role: "user",
+        content: text,
+        ...(preview ? { image: { src: preview } } : {}),
+        ...(pdf ? { pdf } : {}),
+      },
     ]);
-    void deliver(id, text, { questionIndex, preview }, image);
+    void deliver(id, text, { questionIndex, preview, pdf }, image);
   }
 
   function retry() {

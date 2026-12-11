@@ -1,7 +1,29 @@
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE } from "@/lib/api/limits";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_PDF_BYTES, PDF_TYPE } from "@/lib/api/limits";
 
 /** Erro com mensagem pronta para mostrar ao aluno. */
 export class ImageError extends Error {}
+
+/** O arquivo é um PDF? Alguns sistemas não informam o tipo: vale a extensão. */
+export function looksLikePdf(file: File): boolean {
+  return file.type === PDF_TYPE || (file.type === "" && /\.pdf$/i.test(file.name));
+}
+
+/**
+ * Prepara o anexo antes de enviar: o PDF é conferido (começa com "%PDF-" e
+ * cabe no limite) e vai como está; a imagem passa por prepareImage.
+ */
+export async function prepareAttachment(file: File): Promise<File> {
+  if (!looksLikePdf(file)) return prepareImage(file);
+  if (file.size === 0) throw new ImageError("Este PDF está vazio.");
+  if (file.size > MAX_PDF_BYTES) {
+    throw new ImageError("O PDF é grande demais (máximo de 3 MB). Mande só as páginas do exercício.");
+  }
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (String.fromCharCode(...head) !== "%PDF-") {
+    throw new ImageError("Este arquivo não é um PDF válido.");
+  }
+  return file.type === PDF_TYPE ? file : new File([file], file.name, { type: PDF_TYPE });
+}
 
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -20,7 +42,7 @@ function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null
  */
 export async function prepareImage(file: File): Promise<File> {
   if (!IMAGE_TYPES.includes(file.type)) {
-    throw new ImageError("Formato não suportado. Use uma imagem JPG, PNG ou WebP.");
+    throw new ImageError("Formato não suportado. Use uma imagem JPG, PNG ou WebP, ou um PDF.");
   }
 
   let bitmap: ImageBitmap;

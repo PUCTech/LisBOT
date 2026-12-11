@@ -44,8 +44,9 @@ Pontos que costumam dar problema:
 - **Tempo de resposta.** O Gemini pode demorar. O front espera até 60 s
   (`API_TIMEOUT_MS` em `config.ts`) e o layout declara `maxDuration = 60`.
   Confira o limite do seu plano na Vercel; se for menor, reduza os dois valores.
-- **Tamanho da imagem.** O navegador reduz a foto para até 900 KB (limite de
-  1 MB de uma Server Action). Está abaixo do limite de 4,5 MB de corpo da Vercel.
+- **Tamanho dos anexos.** O navegador reduz a foto para até 900 KB; o PDF vai
+  como está, até 3 MB. O corpo da Server Action aceita até 4 MB (`next.config.ts`),
+  abaixo do limite de 4,5 MB por requisição da Vercel.
 - **Chave do Gemini** fica só no back, nunca no front nem em `NEXT_PUBLIC_*`.
 - **Modo simulado em produção** (`USE_MOCKS=true`) serve só para demonstração:
   na Vercel os dados em memória não são confiáveis entre requisições.
@@ -57,7 +58,7 @@ O front confere a sessão, mas a proteção de verdade fica no back. Situação 
 - [x] senha guardada com hash (argon2);
 - [x] token com expiração (o front trata o `401` levando ao login);
 - [x] todas as rotas filtradas pelo dono do token (a conversa de outro usuário dá `404`);
-- [x] tipo (pelos bytes) e tamanho da imagem conferidos de novo;
+- [x] tipo (pelos bytes) e tamanho do anexo (imagem ou PDF) conferidos de novo;
 - [x] a chave e os erros internos do Gemini nunca chegam ao aluno;
 - [x] tentativas de login limitadas: 5 senhas erradas por login em 15 minutos bloqueiam aquele login (`429`). A contagem fica na memória do processo, então vale para um processo só do back.
 

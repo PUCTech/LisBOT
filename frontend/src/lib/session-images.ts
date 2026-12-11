@@ -1,31 +1,42 @@
-// O back não guarda as imagens das perguntas (só o Gemini as vê). Para o aluno
-// não perder de vista a imagem que acabou de enviar, o navegador a guarda aqui
-// enquanto a aba estiver aberta: inclusive quando a primeira pergunta cria a
-// conversa e a tela muda para /chat/{id}. Ao recarregar a página, some.
+// O back não guarda os anexos das perguntas (só o Gemini os vê). Para o aluno
+// não perder de vista o que acabou de enviar, o navegador guarda aqui a imagem
+// (ou o nome do PDF) enquanto a aba estiver aberta: inclusive quando a
+// primeira pergunta cria a conversa e a tela muda para /chat/{id}. Ao
+// recarregar a página, some.
 import type { Message } from "@/types/message";
 
-/** Chave: `${conversa}:${ordem da pergunta do aluno}`. Valor: URL temporária (blob:). */
-const images = new Map<string, string>();
+export type SessionAttachment = { image: { src: string } } | { pdf: { name: string } };
+
+/** Chave: `${conversa}:${ordem da pergunta do aluno}`. */
+const saved = new Map<string, SessionAttachment>();
 
 const key = (conversationId: number, questionIndex: number) => `${conversationId}:${questionIndex}`;
 
-export function rememberImage(conversationId: number, questionIndex: number, src: string) {
-  images.set(key(conversationId, questionIndex), src);
+export function rememberAttachment(
+  conversationId: number,
+  questionIndex: number,
+  attachment: SessionAttachment,
+) {
+  saved.set(key(conversationId, questionIndex), attachment);
 }
 
+/** A URL temporária (blob:) ainda é usada por um anexo guardado? */
 export function isRemembered(src: string): boolean {
-  for (const value of images.values()) if (value === src) return true;
+  for (const value of saved.values()) if ("image" in value && value.image.src === src) return true;
   return false;
 }
 
-/** Devolve as imagens guardadas às perguntas do aluno que as tinham. */
+/** Devolve os anexos guardados às perguntas do aluno que os tinham. */
 export function withSessionImages(conversationId: number | null, messages: Message[]): Message[] {
-  if (conversationId === null || images.size === 0) return messages;
+  if (conversationId === null || saved.size === 0) return messages;
   let questionIndex = 0;
   return messages.map((m) => {
     if (m.role !== "user") return m;
-    const src = images.get(key(conversationId, questionIndex++));
-    if (!src || m.image) return m;
-    return { ...m, image: { src }, imageNotSaved: undefined };
+    const attachment = saved.get(key(conversationId, questionIndex++));
+    if (!attachment) return m;
+    if ("image" in attachment) {
+      return m.image ? m : { ...m, image: attachment.image, imageNotSaved: undefined };
+    }
+    return m.pdf ? m : { ...m, pdf: attachment.pdf, pdfNotSaved: undefined };
   });
 }
