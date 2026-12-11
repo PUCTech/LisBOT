@@ -110,8 +110,6 @@ Requer Python 3.11 ou superior (testado com 3.11 e 3.14).
    | `GEMINI_GUARD_TIMEOUT_MS` | Tempo máximo do filtro, em ms (padrão e mínimo aceito pelo Google: 10000). Conta dentro do `GEMINI_DEADLINE_MS`. Se o filtro falhar, a pergunta passa e só o prompt segura |
    | `GEMINI_FILE_SEARCH_STORE` | Índice do material da disciplina, gerado pelo `indexarMaterial.py` (ver "RAG"). Vazio = responde sem o material |
 
-   Os valores reais (o banco do Supabase, a chave do Gemini e o índice do RAG) são do grupo: peça a quem mantém o projeto. O `.env` nunca deve ser commitado (já está no `.gitignore`).
-
 3. Inicie o servidor a partir da pasta `backend/`:
 
    ```bash
