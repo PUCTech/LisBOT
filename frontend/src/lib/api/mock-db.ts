@@ -348,5 +348,6 @@ function mockImageReply(question: string, image: { bytes: Uint8Array; mime: stri
         .map((l) => `> ${l}`)
         .join("\n")}`
     : "";
-  return `Esta é uma **resposta simulada**: recebi a sua imagem (${image.mime.replace("image/", "").toUpperCase()}, ${kb} KB), mas o LisBOT ainda não está conectado ao back-end e ao Gemini, que é quem vai ler fotos de pseudocódigo ou de exercícios.${about}`;
+  const kind = image.mime === "application/pdf" ? "o seu PDF" : `a sua imagem (${image.mime.replace("image/", "").toUpperCase()})`;
+  return `Esta é uma **resposta simulada**: recebi ${kind}, com ${kb} KB, mas o LisBOT ainda não está conectado ao back-end e ao Gemini, que é quem vai ler fotos de pseudocódigo ou de exercícios.${about}`;
 }

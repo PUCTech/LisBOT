@@ -22,6 +22,11 @@ export function detectImageType(b: Uint8Array): "image/jpeg" | "image/png" | "im
   return null;
 }
 
+/** Um PDF de verdade começa com "%PDF-". */
+export function isPdf(b: Uint8Array): boolean {
+  return b.length >= 5 && String.fromCharCode(...b.slice(0, 5)) === "%PDF-";
+}
+
 export const EXTENSION: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",

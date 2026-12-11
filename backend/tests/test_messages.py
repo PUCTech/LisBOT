@@ -144,6 +144,7 @@ def test_gemini_failure_returns_generic_error_and_saves_nothing(client, headers,
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+PDF = b"%PDF-1.7\n" + b"\x00" * 32
 
 
 def image_body(data=PNG, mime_type="image/png", content=""):
@@ -180,11 +181,13 @@ def test_image_without_text_is_accepted_and_saved_as_a_placeholder(client, heade
     [
         image_body(mime_type="image/gif"),                                   # format we don't accept
         image_body(JPEG, "image/png"),                                       # content doesn't match the type
+        image_body(PNG, "application/pdf"),                                  # a PNG sent as PDF
+        image_body(PDF, "image/png"),                                        # a PDF sent as PNG
         image_body(b"", "image/png"),                                        # empty
         {"content": "", "image": {"mime_type": "image/png", "data": "@@não é base64@@"}},
         image_body(b"\x89PNG\r\n\x1a\n" + b"\x00" * (5 * 1024 * 1024)),    # over 5 MB
     ],
-    ids=["gif", "mismatch", "empty", "not-base64", "too-big"],
+    ids=["gif", "mismatch", "png-as-pdf", "pdf-as-png", "empty", "not-base64", "too-big"],
 )
 def test_invalid_image_is_422_and_gemini_is_not_called(client, headers, fakes, body):
     _, chat_service = fakes
@@ -404,3 +407,34 @@ def test_gemini_without_api_key_is_a_request_error(monkeypatch):
 
     with pytest.raises(GeminiRequestError):
         geminiService.generate([], "instrução")
+
+
+# ---------- PDFs ----------
+
+def test_pdf_with_text_goes_to_gemini_and_only_the_text_is_saved(client, headers, fakes):
+    chat_repo, chat_service = fakes
+
+    response = send_image(client, headers, image_body(PDF, "application/pdf", "Resolve o exercício 2"))
+
+    assert response.status_code == 201
+    assert chat_service.images == [Image(data=PDF, mime_type="application/pdf")]
+    assert chat_repo.conversations[1].messages[0].question.content == "Resolve o exercício 2"
+
+
+def test_pdf_without_text_is_saved_as_its_own_placeholder(client, headers, fakes):
+    chat_repo, _ = fakes
+
+    response = send_image(client, headers, image_body(PDF, "application/pdf"))
+
+    assert response.status_code == 201
+    assert chat_repo.conversations[1].messages[0].question.content == "[pdf]"
+
+
+def test_chat_service_sends_the_pdf_to_gemini(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(geminiService, "generate", lambda contents, *_: sent.setdefault("contents", contents) and "ok")
+
+    chatService.ChatService().answer([], "Qual exercício?", Image(data=PDF, mime_type="application/pdf"))
+
+    first = sent["contents"][-1].parts[0]
+    assert first.inline_data.data == PDF and first.inline_data.mime_type == "application/pdf"

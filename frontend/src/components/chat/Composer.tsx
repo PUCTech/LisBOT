@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ImagePlus, X } from "lucide-react";
-import { IMAGE_TYPES, MAX_MESSAGE_LENGTH } from "@/lib/api/limits";
-import { ImageError, prepareImage } from "@/lib/prepare-image";
+import { ArrowUp, FileText, Paperclip, X } from "lucide-react";
+import { ATTACH_ACCEPT, MAX_MESSAGE_LENGTH, PDF_TYPE } from "@/lib/api/limits";
+import { ImageError, looksLikePdf, prepareAttachment } from "@/lib/prepare-image";
 
 const MAX_HEIGHT = 200; // px: depois disso o campo passa a rolar
+/** "850 KB" ou "2,4 MB". */
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+}
+
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** Campo de entrada: Enter envia, Shift+Enter quebra a linha. */
@@ -23,13 +29,15 @@ export function Composer({
   /** Devolve texto e imagem ao campo (ex.: mensagem descartada). Mude o `nonce` a cada vez. */
   restore?: Restore | null;
   autoFocus?: boolean;
-  /** false quando o back-end ainda não aceita imagem: some o botão e o colar. */
+  /** false quando o back-end ainda não aceita anexos: somem o botão, o colar e o arrastar. */
   imagesEnabled?: boolean;
 }) {
   const [text, setText] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // Um arquivo está sendo arrastado sobre a página: mostra o aviso de soltar.
+  const [dragging, setDragging] = useState(false);
   const [seenNonce, setSeenNonce] = useState(restore?.nonce);
   if (restore && restore.nonce !== seenNonce) {
     setSeenNonce(restore.nonce);
@@ -40,8 +48,12 @@ export function Composer({
   const fileRef = useRef<HTMLInputElement>(null);
   const canSend = (text.trim().length > 0 || image !== null) && !sending && !preparing;
 
+  const isPdf = image?.type === PDF_TYPE;
   // Miniatura da imagem anexada; o endereço temporário é liberado ao trocar/sair.
-  const preview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
+  const preview = useMemo(
+    () => (image && image.type !== PDF_TYPE ? URL.createObjectURL(image) : null),
+    [image],
+  );
   useEffect(() => {
     return () => {
       if (preview) URL.revokeObjectURL(preview);
@@ -63,17 +75,67 @@ export function Composer({
     }
   }, [autoFocus]);
 
-  async function attach(file: File) {
+  async function attach(file: File, note: string | null = null) {
     setImageError(null);
     setPreparing(true);
     try {
-      setImage(await prepareImage(file));
+      setImage(await prepareAttachment(file));
+      setImageError(note);
     } catch (e) {
-      setImageError(e instanceof ImageError ? e.message : "Não foi possível anexar a imagem.");
+      setImageError(e instanceof ImageError ? e.message : "Não foi possível anexar o arquivo.");
     } finally {
       setPreparing(false);
     }
   }
+
+  // Arrastar e soltar: vale a tela toda, não só o campo. A versão mais nova de
+  // attach/busy fica num ref, para os ouvintes não precisarem ser recriados.
+  const latest = useRef({ attach, busy: sending || preparing });
+  useEffect(() => {
+    latest.current = { attach, busy: sending || preparing };
+  });
+  useEffect(() => {
+    if (!imagesEnabled) return;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    let depth = 0; // dragenter/dragleave disparam em cada elemento filho
+    const onEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth++;
+      setDragging(true);
+    };
+    const onOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); // sem isto o navegador abriria o arquivo na aba
+      if (e.dataTransfer) e.dataTransfer.dropEffect = latest.current.busy ? "none" : "copy";
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDragging(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length === 0 || latest.current.busy) return;
+      const note = files.length > 1 ? "Só dá para anexar um arquivo por mensagem: anexei o primeiro." : null;
+      void latest.current.attach(files[0], note);
+    };
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+      setDragging(false);
+    };
+  }, [imagesEnabled]);
 
   function submit() {
     if (!canSend) return;
@@ -87,22 +149,31 @@ export function Composer({
   return (
     <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
       <div className="rounded-3xl border border-border bg-surface p-2 focus-within:ring-2 focus-within:ring-focus">
-        {preview && image && (
+        {image && (
           <div className="flex items-center gap-3 px-2 pb-2 pt-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={preview}
-              alt="Pré-visualização da imagem anexada"
-              className="size-16 rounded-xl border border-border object-cover"
-            />
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={preview}
+                alt="Pré-visualização da imagem anexada"
+                className="size-16 rounded-xl border border-border object-cover"
+              />
+            ) : (
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-strong text-muted">
+                <FileText size={26} aria-hidden="true" />
+              </div>
+            )}
             <span className="min-w-0 flex-1 truncate text-sm text-muted">
-              Imagem anexada · {Math.max(1, Math.round(image.size / 1024))} KB
+              {isPdf ? image.name : "Imagem anexada"} · {formatSize(image.size)}
             </span>
             <button
               type="button"
-              onClick={() => setImage(null)}
-              aria-label="Remover imagem"
-              title="Remover imagem"
+              onClick={() => {
+                setImage(null);
+                setImageError(null);
+              }}
+              aria-label={isPdf ? "Remover PDF" : "Remover imagem"}
+              title={isPdf ? "Remover PDF" : "Remover imagem"}
               className={`flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-strong md:size-9 ${FOCUS}`}
             >
               <X size={18} aria-hidden="true" />
@@ -116,7 +187,7 @@ export function Composer({
           <input
             ref={fileRef}
             type="file"
-            accept={IMAGE_TYPES.join(",")}
+            accept={ATTACH_ACCEPT}
             className="hidden"
             tabIndex={-1}
             onChange={(e) => {
@@ -131,11 +202,11 @@ export function Composer({
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={sending || preparing}
-            aria-label="Anexar imagem"
-            title="Anexar imagem"
+            aria-label="Anexar imagem ou PDF"
+            title="Anexar imagem ou PDF (ou arraste o arquivo para a tela)"
             className={`flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-strong hover:text-text disabled:cursor-not-allowed disabled:opacity-40 md:size-10 ${FOCUS}`}
           >
-            <ImagePlus size={20} aria-hidden="true" />
+            <Paperclip size={20} aria-hidden="true" />
           </button>
           )}
           <textarea
@@ -147,9 +218,9 @@ export function Composer({
             placeholder="Pergunte sobre o pseudocódigo ou um algoritmo da aula…"
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => {
-              // Colar um print (Ctrl+V) também anexa a imagem.
-              const pasted = Array.from<File>(e.clipboardData.files).find((f) =>
-                f.type.startsWith("image/"),
+              // Colar um print (Ctrl+V) ou um PDF copiado também anexa o arquivo.
+              const pasted = Array.from<File>(e.clipboardData.files).find(
+                (f) => f.type.startsWith("image/") || looksLikePdf(f),
               );
               if (pasted && imagesEnabled) {
                 e.preventDefault();
@@ -164,7 +235,7 @@ export function Composer({
               }
             }}
             // text-base (16px) evita o zoom automático do iOS ao focar o campo.
-            className="max-h-50 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 outline-none placeholder:text-muted"
+            className="max-h-50 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 outline-none [overflow-wrap:anywhere] placeholder:text-muted"
           />
           <button
             type="button"
@@ -185,8 +256,21 @@ export function Composer({
         </p>
       )}
       <p role="status" className="sr-only">
-        {preparing ? "Preparando a imagem…" : image ? "Imagem anexada." : ""}
+        {preparing ? "Preparando o arquivo…" : image ? (isPdf ? "PDF anexado." : "Imagem anexada.") : ""}
       </p>
+
+      {dragging && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm"
+        >
+          <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-accent bg-surface px-10 py-8 text-center shadow-lg">
+            <Paperclip size={28} aria-hidden="true" className="text-muted" />
+            <p className="text-lg font-semibold">Solte para anexar</p>
+            <p className="text-sm text-muted">Imagem (JPG, PNG ou WebP) ou PDF de até 3 MB</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

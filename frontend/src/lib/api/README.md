@@ -25,11 +25,12 @@ Os formatos estão em `mappers.ts` (espelham `backend/src/api/schemas.py`).
 | Enviar pergunta | `POST /conversations/{id}/messages` | `{ content, image? }` | `{ question, answer }` |
 
 - `role` é o `MessageRole` do back (USER = 0, MODEL = 1).
-- `image` é `{ mime_type, data }`: PNG, JPEG ou WebP em base64. O back confere o
-  tipo pelos bytes, passa a imagem ao Gemini e **não a guarda**. Uma pergunta
-  que era só imagem fica salva como `[imagem]`; a tela mostra "Imagem (não
-  salva)". Enquanto a aba estiver aberta, o navegador continua mostrando a
-  imagem enviada (`src/lib/session-images.ts`).
+- `image` é `{ mime_type, data }`: PNG, JPEG, WebP ou PDF (`application/pdf`) em
+  base64. O back confere o tipo pelos bytes, passa o arquivo ao Gemini e **não o
+  guarda**. Uma pergunta que era só o anexo fica salva como `[imagem]` ou `[pdf]`;
+  a tela mostra "Imagem (não salva)" ou "PDF (não salvo)". Enquanto a aba
+  estiver aberta, o navegador continua mostrando a imagem ou o nome do PDF
+  (`src/lib/session-images.ts`).
 - Erros: `401` leva ao login (`/sessao-expirada`); `409` = conversa arquivada;
   `429` = login bloqueado por muitas senhas erradas (a tela de login mostra o aviso);
   `503` = o Gemini não respondeu a tempo; `502` = erro na chamada ao Gemini. O
@@ -44,13 +45,15 @@ O cookie de sessão (`src/lib/auth/`) é httpOnly e assinado, e guarda o token d
 back. Ele vence junto com o token (o `exp` do JWT, em geral 60 minutos). Um
 `401` do back em qualquer tela também leva ao login.
 
-## Imagens
+## Imagens e PDFs
 
-O navegador reduz a foto (no máximo 1600 px e 900 KB, JPEG/PNG/WebP) e a ação
-de servidor confere o formato pelos bytes antes de enviar ao back. O limite de
-900 KB vem do corpo de uma Server Action, que tem 1 MB por padrão no Next.js;
-para aceitar mais, aumente `experimental.serverActions.bodySizeLimit` no
-`next.config.ts` e `MAX_IMAGE_BYTES` em `limits.ts` (o back aceita até 5 MB).
+O aluno anexa pelo clipe, colando (Ctrl+V) ou arrastando o arquivo para a tela;
+um arquivo por mensagem. O navegador reduz a foto (no máximo 1600 px e 900 KB,
+JPEG/PNG/WebP). O PDF não pode ser reduzido: vai como está, até 3 MB
+(`MAX_PDF_BYTES`). A ação de servidor confere o formato pelos bytes antes de
+enviar ao back. O corpo da Server Action aceita até 4 MB
+(`experimental.serverActions.bodySizeLimit` no `next.config.ts`), abaixo do
+limite de 4,5 MB por requisição da Vercel; o back aceita até 5 MB.
 
 ## Arquivos
 

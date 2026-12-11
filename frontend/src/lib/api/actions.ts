@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { sendMessage, SendError, type ImageUpload } from "./chat";
-import { detectImageType } from "./image-check";
+import { detectImageType, isPdf } from "./image-check";
 import { IMAGES_ENABLED } from "./config";
-import { MAX_IMAGE_BYTES, MAX_MESSAGE_LENGTH } from "./limits";
+import { MAX_IMAGE_BYTES, MAX_MESSAGE_LENGTH, MAX_PDF_BYTES, PDF_TYPE } from "./limits";
 
 export type SendActionResult =
   | { ok: true; conversationId: number; answer: string }
@@ -19,7 +19,7 @@ export type SendActionResult =
 export async function sendMessageAction(
   conversationId: number | null,
   content: string,
-  /** FormData com o arquivo no campo "image" (opcional). */
+  /** FormData com o arquivo (imagem ou PDF) no campo "image" (opcional). */
   imageForm: FormData | null = null,
 ): Promise<SendActionResult> {
   // Defesa em profundidade: o proxy já barra quem não está logado, mas uma
@@ -34,27 +34,38 @@ export async function sendMessageAction(
     };
   }
 
-  // Imagem: o servidor confere tudo de novo (o navegador pode ser adulterado).
+  // Anexo: o servidor confere tudo de novo (o navegador pode ser adulterado).
   let image: ImageUpload | undefined;
   const file = imageForm?.get("image");
   if (file instanceof File) {
     if (!IMAGES_ENABLED) {
       return { ok: false, error: "O envio de imagem ainda não está disponível.", conversationId };
     }
-    if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-      return { ok: false, error: "A imagem é grande demais (máximo de 900 KB).", conversationId };
-    }
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const mime = detectImageType(bytes);
-    if (!mime) {
-      return { ok: false, error: "Formato de imagem não suportado. Use JPG, PNG ou WebP.", conversationId };
+    if (isPdf(bytes)) {
+      if (file.size > MAX_PDF_BYTES) {
+        return { ok: false, error: "O PDF é grande demais (máximo de 3 MB).", conversationId };
+      }
+      image = { bytes, mime: PDF_TYPE };
+    } else {
+      if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
+        return { ok: false, error: "A imagem é grande demais (máximo de 900 KB).", conversationId };
+      }
+      const mime = detectImageType(bytes);
+      if (!mime) {
+        return {
+          ok: false,
+          error: "Formato não suportado. Use uma imagem JPG, PNG ou WebP, ou um PDF.",
+          conversationId,
+        };
+      }
+      image = { bytes, mime };
     }
-    image = { bytes, mime };
   }
 
   const text = content.trim();
   if (!text && !image) {
-    return { ok: false, error: "Escreva uma mensagem ou anexe uma imagem.", conversationId };
+    return { ok: false, error: "Escreva uma mensagem ou anexe um arquivo.", conversationId };
   }
   if (text.length > MAX_MESSAGE_LENGTH) {
     return {

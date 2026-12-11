@@ -18,7 +18,13 @@ export function ChatMessages({
       {messages.map((m) => (
         <li key={m.id}>
           {m.role === "user" ? (
-            <UserMessage content={m.content} image={m.image} imageNotSaved={m.imageNotSaved} />
+            <UserMessage
+              content={m.content}
+              image={m.image}
+              imageNotSaved={m.imageNotSaved}
+              pdf={m.pdf}
+              pdfNotSaved={m.pdfNotSaved}
+            />
           ) : (
             <BotMessage content={m.content} />
           )}

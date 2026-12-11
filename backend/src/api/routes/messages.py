@@ -10,8 +10,9 @@ from src.service.guardService import BLOCKED_ANSWER
 
 router = APIRouter(prefix="/conversations", tags=["messages"])
 
-# Saved in place of the question when the student sent only an image.
+# Saved in place of the question when the student sent only an image or only a PDF.
 IMAGE_ONLY_QUESTION = "[imagem]"
+PDF_ONLY_QUESTION = "[pdf]"
 
 
 @router.post(
@@ -52,8 +53,9 @@ def send_message(
             "The assistant could not answer right now. Try again later.",
         )
 
-    # The image itself is not stored, only the text the student typed.
-    saved_question = question or IMAGE_ONLY_QUESTION
+    # The file itself is not stored, only the text the student typed.
+    placeholder = PDF_ONLY_QUESTION if image and image.mime_type == "application/pdf" else IMAGE_ONLY_QUESTION
+    saved_question = question or placeholder
     interaction = Interaction(
         question=Message(role=MessageRole.USER, content=saved_question),
         answer=Message(role=MessageRole.MODEL, content=answer),

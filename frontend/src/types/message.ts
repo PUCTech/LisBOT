@@ -13,4 +13,8 @@ export type Message = {
    * recarregar a página, sobra só este aviso no lugar dela.
    */
   imageNotSaved?: true;
+  /** PDF anexado à pergunta: só o nome aparece na conversa. */
+  pdf?: { name: string };
+  /** A pergunta era só um PDF: depois de recarregar, sobra só este aviso. */
+  pdfNotSaved?: true;
 };
