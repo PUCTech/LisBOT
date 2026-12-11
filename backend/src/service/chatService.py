@@ -9,6 +9,7 @@ from src.domain.ImageDomain import Image
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
 from src.service import geminiService, guardService
+from src.service.latexCleaner import remove_latex
 
 METHODOLOGY_PATH = Path(__file__).resolve().parents[2] / "conhecimento" / "metodologia.md"
 METHODOLOGY = METHODOLOGY_PATH.read_text(encoding="utf-8")
@@ -49,4 +50,5 @@ class ChatService:
             parts.append(types.Part(text=question))
         contents.append(types.Content(role="user", parts=parts))
         answer = geminiService.generate(contents, METHODOLOGY, deadline)
-        return guardService.check_answer(answer, METHODOLOGY)
+        # The chat has no math renderer: any $...$ the model still wrote becomes plain symbols.
+        return remove_latex(guardService.check_answer(answer, METHODOLOGY))

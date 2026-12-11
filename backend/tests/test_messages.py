@@ -438,3 +438,27 @@ def test_chat_service_sends_the_pdf_to_gemini(monkeypatch):
 
     first = sent["contents"][-1].parts[0]
     assert first.inline_data.data == PDF and first.inline_data.mime_type == "application/pdf"
+
+
+# ---------- LaTeX ----------
+
+def test_saved_answers_with_latex_come_back_plain(client, headers, fakes):
+    chat_repo, _ = fakes
+    from src.domain.InteractionDomain import Interaction
+    from src.domain.MessageDomain import Message, MessageRole
+    chat_repo.add_interaction(1, Interaction(
+        question=Message(role=MessageRole.USER, content="quanto custa $n$?"),
+        answer=Message(role=MessageRole.MODEL, content="Use $n \\ge 0$."),
+    ))
+
+    body = client.get("/conversations/1", headers=headers).json()
+
+    interaction = body["interactions"][-1]
+    assert interaction["answer"]["content"] == "Use `n ≥ 0`."
+    assert interaction["question"]["content"] == "quanto custa $n$?"  # the student's text is kept as typed
+
+
+def test_chat_service_removes_latex_from_the_answer(monkeypatch):
+    monkeypatch.setattr(geminiService, "generate", lambda *_: "Leia $n$ com $n \\ge 1$.")
+
+    assert chatService.ChatService().answer([], "como leio n?") == "Leia `n` com `n ≥ 1`."
