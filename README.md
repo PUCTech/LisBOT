@@ -76,7 +76,8 @@ Requer Python 3.10 ou superior.
 
    | Variável | Descrição |
    |---|---|
-   | `DATABASE_URL` | URL de conexão do Supabase (ex.: `postgresql+psycopg2://...`) |
+   | `DATABASE_URL` | URL de conexão do Supabase (ex.: `postgresql+psycopg2://...`). Peça ao grupo, ou monte um banco próprio (ver "Banco próprio") |
+   | `DB_SSLMODE` | SSL da conexão com o banco (padrão: `require`, exigido pelo Supabase; use `disable` num Postgres local) |
    | `JWT_SECRET` | Segredo para assinar os tokens. Gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `JWT_EXPIRE_MINUTES` | Validade do token em minutos (padrão: 60) |
    | `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
@@ -98,6 +99,24 @@ Requer Python 3.10 ou superior.
    ```
 
    A documentação interativa da API fica em http://localhost:8000/docs.
+
+## Banco próprio:
+
+O `backend/schema.sql` cria as tabelas (`users`, `conversation` e `messages`) iguais às do Supabase do grupo, mais o usuário 1 e a conversa 1 que os testes de banco usam. Serve para um Postgres local ou outro projeto do Supabase:
+
+```bash
+createdb lisbot
+psql -d lisbot -f backend/schema.sql
+```
+
+No `.env`, aponte para ele:
+
+```
+DATABASE_URL=postgresql+psycopg2://postgres:<senha>@localhost:5432/lisbot
+DB_SSLMODE=disable
+```
+
+O script pode rodar de novo sem apagar nada: só cria o que falta.
 
 ## Como rodar o frontend:
 
