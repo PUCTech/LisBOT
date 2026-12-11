@@ -98,6 +98,7 @@ Requer Python 3.11 ou superior (testado com 3.11 e 3.14).
    | `DB_SSLMODE` | SSL da conexão com o banco (padrão: `require`, exigido pelo Supabase; use `disable` num Postgres local) |
    | `JWT_SECRET` | Segredo para assinar os tokens. Gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `JWT_EXPIRE_MINUTES` | Validade do token em minutos (padrão: 60) |
+   | `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_MINUTES` | Senhas erradas aceitas por login dentro da janela, em minutos (padrão: 5 / 15). Passou disso, aquele login recebe `429` até a tentativa errada mais antiga sair da janela |
    | `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
    | `GEMINI_API_KEY` | Chave do Google AI Studio. Sem ela, a rota de mensagens responde `502` |
    | `GEMINI_MODELS` | Modelos tentados em ordem quando um está sobrecarregado |
@@ -156,7 +157,7 @@ As rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`, obti
 |---|---|---|
 | `GET` | `/health` | Verifica se a API está no ar |
 | `POST` | `/auth/register` | Cria um usuário (`login`: 8–20 caracteres `a-z 0-9 _ . @`; `password`: mínimo 8) |
-| `POST` | `/auth/login` | Retorna o token JWT |
+| `POST` | `/auth/login` | Retorna o token JWT. `401` se o login ou a senha estão errados; `429` (com `Retry-After`, em segundos) depois de muitas senhas erradas para o mesmo login, mesmo que a senha agora esteja certa |
 | `GET` | `/auth/me` 🔒 | Dados do usuário logado |
 | `PATCH` | `/auth/password` 🔒 | Troca a senha (exige a senha atual) |
 | `POST` | `/conversations` 🔒 | Cria uma conversa |

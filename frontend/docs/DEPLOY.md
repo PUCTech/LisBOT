@@ -56,7 +56,7 @@ O front confere a sessão, mas a proteção de verdade fica no back. Situação 
 - [x] todas as rotas filtradas pelo dono do token (a conversa de outro usuário dá `404`);
 - [x] tipo (pelos bytes) e tamanho da imagem conferidos de novo;
 - [x] a chave e os erros internos do Gemini nunca chegam ao aluno;
-- [ ] limitar tentativas de login (ainda não existe).
+- [x] tentativas de login limitadas: 5 senhas erradas por login em 15 minutos bloqueiam aquele login (`429`). A contagem fica na memória do processo, então vale para um processo só do back.
 
 ## 5. Checklist depois do deploy
 

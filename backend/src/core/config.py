@@ -18,6 +18,11 @@ JWT_SECRET = _require("JWT_SECRET")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "60"))
 
+# After this many wrong passwords for one login within the window, that login gets
+# 429 until the oldest of them leaves the window (see src/core/loginLimiter.py).
+LOGIN_MAX_FAILURES = int(os.environ.get("LOGIN_MAX_FAILURES", "5"))
+LOGIN_WINDOW_SECONDS = int(os.environ.get("LOGIN_WINDOW_MINUTES", "15")) * 60
+
 # Comma-separated list of origins allowed to call the API (the Next.js frontend).
 CORS_ORIGINS = [
     origin.strip()

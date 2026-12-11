@@ -272,3 +272,59 @@ def test_list_and_archive_conversations(client):
         c["title"]
         for c in client.get("/conversations", headers=headers, params={"include_archived": True}).json()
     ] == ["Primeira", "Segunda"]
+
+
+# ---------- login attempts limit ----------
+
+def wrong_login(client, login="aluno_teste"):
+    return client.post("/auth/login", json={"login": login, "password": "senha_errada"})
+
+
+def test_login_blocked_after_too_many_wrong_passwords(client):
+    register_and_login(client)
+    for _ in range(5):
+        assert wrong_login(client).status_code == 401
+
+    response = wrong_login(client)
+
+    assert response.status_code == 429
+    assert 1 <= int(response.headers["Retry-After"]) <= 15 * 60
+
+
+def test_blocked_login_is_refused_even_with_the_right_password(client):
+    register_and_login(client)
+    for _ in range(5):
+        wrong_login(client)
+
+    response = client.post("/auth/login", json={"login": "aluno_teste", "password": "senha_segura"})
+
+    assert response.status_code == 429
+
+
+def test_successful_login_clears_the_failures(client):
+    register_and_login(client)
+    for _ in range(4):
+        wrong_login(client)
+    register_and_login_again = client.post("/auth/login", json={"login": "aluno_teste", "password": "senha_segura"})
+    assert register_and_login_again.status_code == 200
+
+    for _ in range(4):
+        assert wrong_login(client).status_code == 401
+
+
+def test_block_is_per_login(client):
+    register_and_login(client)
+    register_and_login(client, login="outro_aluno")
+    for _ in range(5):
+        wrong_login(client)
+
+    response = client.post("/auth/login", json={"login": "outro_aluno", "password": "senha_segura"})
+
+    assert response.status_code == 200
+
+
+def test_block_counts_the_login_without_case_or_spaces(client):
+    for _ in range(5):
+        wrong_login(client, login="aluno_teste")
+
+    assert wrong_login(client, login="  ALUNO_teste ").status_code == 429

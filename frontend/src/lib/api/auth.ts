@@ -50,6 +50,8 @@ export async function loginUser(login: string, password: string): Promise<AuthUs
     if (e instanceof ApiError && (e.status === 400 || e.status === 401 || e.status === 404)) {
       throw new AuthFailure("Login ou senha incorretos.");
     }
+    // O back bloqueia o login por alguns minutos depois de várias senhas erradas.
+    if (e instanceof ApiError && e.status === 429) throw new AuthFailure(e.message);
     throw new AuthFailure(e instanceof ApiError ? e.message : "Não foi possível entrar.");
   }
 }
