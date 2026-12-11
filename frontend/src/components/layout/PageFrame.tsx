@@ -15,11 +15,15 @@ export function PageFrame({
     <>
       <Header title={title} />
 
-      {/* Única região com rolagem: as mensagens. É o destino do "Pular para o conteúdo". */}
+      {/* Única região com rolagem: as mensagens. É o destino do "Pular para o conteúdo".
+          "relative" prende aqui dentro os textos só para leitores de tela
+          (sr-only, que usam position: absolute, como "Você:" e "LisBOT:").
+          Sem ele, esses textos se posicionavam em relação à página inteira e
+          criavam uma segunda barra de rolagem, que crescia a cada mensagem. */}
       <main
         id="conteudo"
         tabIndex={-1}
-        className="min-h-0 flex-1 overflow-y-auto focus:outline-none"
+        className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
       >
         {children}
       </main>
