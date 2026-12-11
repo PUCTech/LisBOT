@@ -1,5 +1,8 @@
 # Conectar ao FastAPI e publicar na Vercel
 
+No ar em <https://lis-bot-beta.vercel.app>. A API fica no Render; a
+configuração dela está na seção "Deploy" do README da raiz.
+
 ## 1. O back-end
 
 O front fala com as rotas do FastAPI descritas em `src/lib/api/README.md`

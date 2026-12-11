@@ -1,5 +1,7 @@
 # LisBOT
 
+**No ar:** <https://lis-bot-beta.vercel.app>
+
 ## Objetivo:
 Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que tira dúvidas, constrói e corrige pseudocódigo no formato das disciplinas de algoritmos, a partir de texto ou de fotos.
 
@@ -25,7 +27,7 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 | Containers | Docker + Docker Compose |
 | CI/CD | GitHub Actions |
 | Testes de API | pytest |
-| Deploy | Vercel (frontend) · Render (backend) (planejado) |
+| Deploy | Vercel (frontend) · Render (backend) |
 | Versionamento | Git + GitHub |
 
 ## Andamento:
@@ -39,7 +41,7 @@ Ajudar alunos de Ciência da Computação a estudar algoritmos: um chatbot que t
 - [x] RAG com o material das disciplinas de algoritmos (File Search do Gemini)
 - [x] Docker (`docker compose up`)
 - [x] CI (GitHub Actions): testes do backend e lint/tipos/build do frontend
-- [ ] Deploy
+- [x] Deploy: frontend na Vercel e API no Render (ver "Deploy")
 
 ## Rodar com Docker:
 
@@ -194,7 +196,31 @@ pytest
 - `tests/test_messages.py` testa a rota de mensagens, o `chatService` e o `geminiService` com o Gemini falso: não usa chave nem internet.
 - `tests/test_guard.py` testa o filtro de escopo e os filtros de segurança, também com o Gemini falso.
 - `tests/test_user_repo.py`, `tests/test_chat_repo.py` e `tests/test_db_connection.py` usam o **banco compartilhado** do Supabase:
+  - **o mesmo banco da produção**: as contas e conversas dos alunos ficam nele;
   - dependem do usuário 1 e da conversa 1, que não devem ser apagados;
   - apagam tudo o que criam ao terminar, pelas fixtures `db_cleanup` e `restore_fixture_conversation` (`tests/conftest.py`). Ao escrever um teste novo que cria dados, registre os ids em `db_cleanup` para que eles também sejam apagados.
 
 O GitHub Actions (`.github/workflows/ci.yml`) roda tudo isso a cada PR e a cada push no `main`, com Python 3.11 e 3.14. Lá os testes de banco usam um Postgres descartável criado pelo `backend/schema.sql`, nunca o Supabase do grupo, e nenhum segredo é necessário. O mesmo workflow roda lint, checagem de tipos e build do frontend.
+
+## Deploy:
+
+O site está em <https://lis-bot-beta.vercel.app>. O front fica na **Vercel** e a API no **Render**; o banco é o Supabase do grupo. Cada merge no `main` publica a nova versão nos dois automaticamente.
+
+**API no Render** (Web Service ligado ao GitHub):
+
+| Campo | Valor |
+|---|---|
+| Root Directory | `backend` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn src.main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+
+Variáveis: `PYTHON_VERSION` (`3.11.11`), `DATABASE_URL` (a string do **Session pooler** do Supabase, com `postgresql+psycopg2://`: o Render não conecta pelo endereço direto), `JWT_SECRET` (diferente do de desenvolvimento), `GEMINI_API_KEY` e `GEMINI_FILE_SEARCH_STORE`. As outras da tabela de "Como rodar o backend" são opcionais.
+
+**Front na Vercel:** Root Directory `frontend`, com as variáveis `API_URL` (o endereço https do Render, sem barra no fim), `AUTH_SECRET` e `USE_MOCKS=false`. Detalhes e checklist em `frontend/docs/DEPLOY.md`.
+
+Pontos de atenção:
+
+- **O banco da produção é o mesmo do desenvolvimento e dos testes locais.** Os testes apagam o que criam, mas os dados dos alunos ficam misturados com os de teste. Para separar, crie outro projeto no Supabase com o `backend/schema.sql` e troque o `DATABASE_URL` no Render.
+- **No plano gratuito, o Render desliga a API depois de 15 minutos sem uso** e leva perto de 1 minuto para voltar. O site espera até 60 s, então a primeira pergunta depois de um tempo parado pode dar erro e precisar ser repetida. O plano pago do Render não desliga.
+- **A cota gratuita do Gemini** é pequena para uma turma inteira: sem cota, o bot responde "sobrecarregado" (`503`).
