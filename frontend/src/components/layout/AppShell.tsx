@@ -26,7 +26,9 @@ export function AppShell({
       <Suspense fallback={null}>
         <ExpiryWatcher conversations={conversations} />
       </Suspense>
-      <div className="flex h-dvh">
+      {/* relative + overflow-hidden: a página nunca rola, nem com um elemento
+          absoluto escapando; só a área das mensagens rola (PageFrame). */}
+      <div className="relative flex h-dvh overflow-hidden">
         <Sidebar conversations={conversations} user={user} />
         {/* Cada página monta seu próprio conteúdo com <PageFrame>. */}
         <MainArea>{children}</MainArea>
