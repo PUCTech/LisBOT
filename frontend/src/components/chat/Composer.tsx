@@ -6,6 +6,12 @@ import { ATTACH_ACCEPT, MAX_MESSAGE_LENGTH, PDF_TYPE } from "@/lib/api/limits";
 import { ImageError, looksLikePdf, prepareAttachment } from "@/lib/prepare-image";
 
 const MAX_HEIGHT = 200; // px: depois disso o campo passa a rolar
+/** Ajusta a altura do campo ao conteúdo, até MAX_HEIGHT (depois ele rola). */
+function fitHeight(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
+}
+
 /** "850 KB" ou "2,4 MB". */
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -62,11 +68,25 @@ export function Composer({
 
   // Cresce com o texto, até MAX_HEIGHT.
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
+    if (ref.current) fitHeight(ref.current);
   }, [text]);
+
+  // A altura também depende da largura: girar o celular, redimensionar a janela
+  // ou abrir/fechar a barra lateral muda quantas linhas o texto (ou o
+  // placeholder) ocupa. Só a largura importa: reagir à altura, que o próprio
+  // fitHeight muda, entraria em loop.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitHeight(el);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Foco automático só com mouse/teclado: no celular abriria o teclado à toa.
   useEffect(() => {
