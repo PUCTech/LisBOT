@@ -33,7 +33,8 @@ Os formatos estão em `mappers.ts` (espelham `backend/src/api/schemas.py`).
   (`src/lib/session-images.ts`).
 - Erros: `401` leva ao login (`/sessao-expirada`); `409` = conversa arquivada;
   `429` = login bloqueado por muitas senhas erradas (a tela de login mostra o aviso);
-  `503` = o Gemini não respondeu a tempo; `502` = erro na chamada ao Gemini. O
+  `503` = o Gemini está sobrecarregado ou sem cota; `504` = a resposta demorou
+  demais (o tempo acabou antes de algum modelo terminar); `502` = erro na chamada ao Gemini. O
   texto do back (em inglês) não é mostrado: `http.ts` tem as mensagens em português.
 - O back ainda não renomeia, desarquiva nem exclui conversas. O menu de cada
   conversa mostra só "Arquivar" (`archiveOnly` em `mappers.ts`); as outras

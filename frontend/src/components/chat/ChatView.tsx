@@ -110,10 +110,12 @@ export function ChatView({
         // Token recusado pelo back: limpa o cookie e volta ao login.
         window.location.assign(SESSION_EXPIRED_URL);
       } else {
-        setFailed({ id: messageId, text, image, error: res.error, ...sent });
+        // `sent` vem antes: no "Tentar novamente" ele é a falha anterior, e o
+        // erro antigo dele não pode cobrir o erro desta tentativa.
+        setFailed({ ...sent, id: messageId, text, image, error: res.error });
       }
     } catch {
-      setFailed({ id: messageId, text, image, error: "Sem conexão com o servidor. Tente de novo.", ...sent });
+      setFailed({ ...sent, id: messageId, text, image, error: "Sem conexão com o servidor. Tente de novo." });
     } finally {
       setSending(false);
     }

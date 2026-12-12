@@ -2,6 +2,7 @@
 no database, no API key and no network are used."""
 import base64
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from google.genai import errors
@@ -12,7 +13,7 @@ from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
 from src.main import app
 from src.service import chatService, geminiService, guardService
-from src.service.geminiService import GeminiRequestError, GeminiUnavailableError
+from src.service.geminiService import GeminiRequestError, GeminiTimeoutError, GeminiUnavailableError
 from test_api import FakeChatRepo, FakeUserRepo, register_and_login
 
 
@@ -127,7 +128,11 @@ def test_send_to_archived_conversation_is_409(client, headers):
 
 @pytest.mark.parametrize(
     ("error", "status_code"),
-    [(GeminiUnavailableError("overloaded"), 503), (GeminiRequestError("quota exceeded: key AQ.secret"), 502)],
+    [
+        (GeminiUnavailableError("overloaded"), 503),
+        (GeminiTimeoutError("no model answered in time"), 504),
+        (GeminiRequestError("quota exceeded: key AQ.secret"), 502),
+    ],
 )
 def test_gemini_failure_returns_generic_error_and_saves_nothing(client, headers, fakes, error, status_code):
     chat_repo, chat_service = fakes
@@ -304,10 +309,25 @@ def test_gemini_skips_empty_answers(monkeypatch):
     assert geminiService.generate([], "instrução") == "resposta"
 
 
-def test_gemini_all_models_overloaded_raises_unavailable(monkeypatch):
-    _use_fake_client(monkeypatch, {"modelo-a": _server_error(), "modelo-b": TimeoutError()})
+def test_gemini_all_models_overloaded_raises_unavailable_not_timeout(monkeypatch):
+    _use_fake_client(monkeypatch, {"modelo-a": _server_error(), "modelo-b": _server_error()})
 
-    with pytest.raises(GeminiUnavailableError):
+    with pytest.raises(GeminiUnavailableError) as raised:
+        geminiService.generate([], "instrução")
+    assert not isinstance(raised.value, GeminiTimeoutError)
+
+
+def _deadline_error():
+    return errors.ServerError(504, {"error": {"code": 504, "message": "Deadline expired", "status": "DEADLINE_EXCEEDED"}})
+
+
+@pytest.mark.parametrize("timeout", [_deadline_error, httpx.ReadTimeout, TimeoutError])
+def test_gemini_a_model_running_out_of_time_raises_timeout(monkeypatch, timeout):
+    # Even with another model overloaded: the student waited because of the time, not the 503.
+    error = timeout("timed out") if timeout is not _deadline_error else timeout()
+    _use_fake_client(monkeypatch, {"modelo-a": error, "modelo-b": _server_error()})
+
+    with pytest.raises(GeminiTimeoutError):
         geminiService.generate([], "instrução")
 
 
@@ -367,7 +387,7 @@ def test_gemini_calls_share_one_deadline(monkeypatch):
     })
 
     # a gets the full per-call limit, b only what is left (20 s); c, with 2 s left, isn't tried.
-    with pytest.raises(GeminiUnavailableError):
+    with pytest.raises(GeminiTimeoutError):
         geminiService.generate([], "instrução")
     assert models.tried == ["modelo-a", "modelo-b"]
     assert models.timeouts == [30000, 20000]

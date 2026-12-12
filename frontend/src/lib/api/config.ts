@@ -13,8 +13,12 @@ export const USE_MOCKS = process.env.USE_MOCKS === "true";
 /** O back aceita imagem na pergunta (PNG, JPEG ou WebP; não a guarda). */
 export const IMAGES_ENABLED = true;
 
-/** Tempo máximo de espera pelo back-end (o Gemini pode demorar). */
-export const API_TIMEOUT_MS = 60_000;
+/**
+ * Tempo máximo de espera pelo back-end (o Gemini pode levar mais de 1 min numa
+ * solução completa). Fica acima do GEMINI_DEADLINE_MS do back (230 s), para o
+ * erro do back chegar antes, e abaixo dos 300 s que a Vercel permite no plano grátis.
+ */
+export const API_TIMEOUT_MS = 240_000;
 
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 // Durante o `next build` a checagem abaixo não vale: o que importa é o servidor

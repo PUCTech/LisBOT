@@ -6,6 +6,7 @@ import json
 import logging
 import time
 
+import httpx
 from google import genai
 from google.genai import errors, types
 
@@ -26,6 +27,10 @@ logger = logging.getLogger(__name__)
 
 class GeminiUnavailableError(Exception):
     """Google could not answer now (overload, outage, timeout). Worth trying again later."""
+
+
+class GeminiTimeoutError(GeminiUnavailableError):
+    """No model answered because time ran out, not because Google said it was overloaded."""
 
 
 class GeminiRequestError(Exception):
@@ -103,10 +108,14 @@ def generate(contents: list[types.Content], system_instruction: str, deadline: f
     if deadline is None:
         deadline = time.monotonic() + GEMINI_DEADLINE_MS / 1000
 
+    # True once a model fails for lack of time: then the student is told the answer took too
+    # long, and "overloaded" is kept for when Google itself said so (503, quota).
+    timed_out = False
     for model in GEMINI_MODELS:
         remaining_ms = int((deadline - time.monotonic()) * 1000)
         if remaining_ms < _MIN_CALL_MS:
             logger.warning("Gemini deadline reached before trying %s", model)
+            timed_out = True
             break
         config = types.GenerateContentConfig(
             system_instruction=system_instruction,
@@ -128,9 +137,14 @@ def generate(contents: list[types.Content], system_instruction: str, deadline: f
             logger.error("Gemini request failed on %s: %s", model, error)
             raise GeminiRequestError(str(error)) from error
         except errors.ServerError as error:
+            # 504 DEADLINE_EXCEEDED: the timeout we set ran out on Google's side.
+            if error.code == 504:
+                timed_out = True
             logger.warning("Gemini model %s unavailable: %s", model, error)
             continue
-        except Exception:  # timeout or network failure; the traceback goes to the log
+        except Exception as error:  # timeout or network failure; the traceback goes to the log
+            if isinstance(error, (TimeoutError, httpx.TimeoutException)):
+                timed_out = True
             logger.warning("Gemini model %s did not answer", model, exc_info=True)
             continue
 
@@ -144,6 +158,8 @@ def generate(contents: list[types.Content], system_instruction: str, deadline: f
             return response.text
         logger.warning("Gemini model %s returned an empty answer", model)
 
+    if timed_out:
+        raise GeminiTimeoutError("No Gemini model answered in time.")
     raise GeminiUnavailableError("No Gemini model answered.")
 
 
