@@ -41,9 +41,11 @@ Pontos que costumam dar problema:
 - **O back precisa estar na internet.** As chamadas saem do servidor da Vercel,
   então `localhost` não funciona. Não precisa configurar CORS (não é o navegador
   que chama o back).
-- **Tempo de resposta.** O Gemini pode demorar. O front espera até 60 s
-  (`API_TIMEOUT_MS` em `config.ts`) e o layout declara `maxDuration = 60`.
-  Confira o limite do seu plano na Vercel; se for menor, reduza os dois valores.
+- **Tempo de resposta.** O Gemini pode demorar. O front espera até 240 s
+  (`API_TIMEOUT_MS` em `config.ts`) e o layout declara `maxDuration = 240`.
+  O plano grátis da Vercel permite até 300 s com Fluid compute (o padrão em
+  projetos novos); sem ele, o limite é menor: reduza os dois valores e o
+  `GEMINI_DEADLINE_MS` do back, que precisa ficar abaixo deles.
 - **Tamanho dos anexos.** O navegador reduz a foto para até 900 KB; o PDF vai
   como está, até 3 MB. O corpo da Server Action aceita até 4 MB (`next.config.ts`),
   abaixo do limite de 4,5 MB por requisição da Vercel.

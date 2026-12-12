@@ -104,7 +104,7 @@ Requer Python 3.11 ou superior (testado com 3.11 e 3.14).
    | `CORS_ORIGINS` | Origens que podem chamar a API, separadas por vírgula (padrão: `http://localhost:3000`) |
    | `GEMINI_API_KEY` | Chave do Google AI Studio. Sem ela, a rota de mensagens responde `502` |
    | `GEMINI_MODELS` | Modelos tentados em ordem quando um está sobrecarregado |
-   | `GEMINI_TIMEOUT_MS` / `GEMINI_DEADLINE_MS` | Tempo máximo por modelo e para a pergunta toda, em ms (padrão: 30000 / 50000). O prazo total conta desde antes do filtro de escopo e fica abaixo dos 60 s do front |
+   | `GEMINI_TIMEOUT_MS` / `GEMINI_DEADLINE_MS` | Tempo máximo por modelo e para a pergunta toda, em ms (padrão: 120000 / 230000). O prazo total conta desde antes do filtro de escopo e fica abaixo dos 240 s do front. Se o tempo acabar, o aluno vê "a resposta demorou demais" (`504`), e não "sobrecarregado" |
    | `GEMINI_GUARD_ENABLED` | Liga o filtro de escopo, que recusa perguntas fora da disciplina antes de chamar o modelo principal (padrão: `true`; `false` economiza cota em testes) |
    | `GEMINI_GUARD_MODEL` | Modelo do filtro (padrão: `gemini-3.1-flash-lite`). Use um que não esteja em `GEMINI_MODELS`, para não gastar o limite por minuto do modelo que responde |
    | `GEMINI_GUARD_TIMEOUT_MS` | Tempo máximo do filtro, em ms (padrão e mínimo aceito pelo Google: 10000). Conta dentro do `GEMINI_DEADLINE_MS`. Se o filtro falhar, a pergunta passa e só o prompt segura |
@@ -220,5 +220,5 @@ Variáveis: `PYTHON_VERSION` (`3.11.11`), `DATABASE_URL` (a string do **Session 
 Pontos de atenção:
 
 - **O banco da produção é o mesmo do desenvolvimento e dos testes locais.** Os testes apagam o que criam, mas os dados dos alunos ficam misturados com os de teste. Para separar, crie outro projeto no Supabase com o `backend/schema.sql` e troque o `DATABASE_URL` no Render.
-- **No plano gratuito, o Render desliga a API depois de 15 minutos sem uso** e leva perto de 1 minuto para voltar. O site espera até 60 s, então a primeira pergunta depois de um tempo parado pode dar erro e precisar ser repetida. O plano pago do Render não desliga.
+- **No plano gratuito, o Render desliga a API depois de 15 minutos sem uso** e leva perto de 1 minuto para voltar. O site espera até 240 s, então a primeira pergunta depois de um tempo parado só demora mais. O plano pago do Render não desliga.
 - **A cota gratuita do Gemini** é pequena para uma turma inteira: sem cota, o bot responde "sobrecarregado" (`503`).

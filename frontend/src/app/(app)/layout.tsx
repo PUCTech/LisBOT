@@ -3,10 +3,10 @@ import { listConversations } from "@/lib/api/conversations";
 import { ApiError } from "@/lib/api/http";
 import { getSession } from "@/lib/auth/session";
 
-// A Gemini pode levar dezenas de segundos para responder. Na Vercel, a Server
-// Action de enviar mensagem herda este limite (o padrão do plano grátis é
-// curto). O apiFetch desiste em 60 s (config.ts), então os dois combinam.
-export const maxDuration = 60;
+// A Gemini pode levar mais de um minuto para responder. Na Vercel, a Server
+// Action de enviar mensagem herda este limite (até 300 s no plano grátis, com
+// Fluid compute). O apiFetch desiste em 240 s (config.ts), então os dois combinam.
+export const maxDuration = 240;
 
 export default function AppLayout({
   children,

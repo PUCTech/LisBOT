@@ -48,11 +48,13 @@ GEMINI_MODELS = [
 # Created by backend/scripts/indexarMaterial.py.
 GEMINI_FILE_SEARCH_STORE = os.environ.get("GEMINI_FILE_SEARCH_STORE", "")
 
-# In milliseconds. A full solution with RAG takes ~25 s, so one model may use up to
-# GEMINI_TIMEOUT_MS, and all the models together never more than GEMINI_DEADLINE_MS:
-# the answer (or the error) must reach the front before its 60 s limit.
-GEMINI_TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "30000"))
-GEMINI_DEADLINE_MS = int(os.environ.get("GEMINI_DEADLINE_MS", "50000"))
+# In milliseconds. A full solution with RAG can take 50-100 s (measured in Dec 2026: a
+# pancake sort took 54 s on gemini-3.7-flash and 96 s on gemini-3.5-flash), so one model
+# may use up to GEMINI_TIMEOUT_MS, and all the models together never more than
+# GEMINI_DEADLINE_MS. The total leaves room for a second model after the first one times
+# out, and the answer (or the error) must reach the front before its 240 s limit.
+GEMINI_TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "120000"))
+GEMINI_DEADLINE_MS = int(os.environ.get("GEMINI_DEADLINE_MS", "230000"))
 
 
 # ---------- Guardrails ----------
@@ -64,5 +66,5 @@ GEMINI_GUARD_ENABLED = os.environ.get("GEMINI_GUARD_ENABLED", "true").strip().lo
 # check doesn't use up the requests of the model that answers.
 GEMINI_GUARD_MODEL = os.environ.get("GEMINI_GUARD_MODEL", "gemini-3.1-flash-lite")
 # 10 s is the shortest deadline Google accepts. It counts against GEMINI_DEADLINE_MS, so the
-# check plus the answer still reach the front within its 60 s.
+# check plus the answer still reach the front within its 240 s.
 GEMINI_GUARD_TIMEOUT_MS = int(os.environ.get("GEMINI_GUARD_TIMEOUT_MS", "10000"))

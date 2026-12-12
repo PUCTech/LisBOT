@@ -5,7 +5,12 @@ from src.api.routes.conversations import _get_owned_conversation
 from src.api.schemas import InteractionResponse, SendMessageRequest
 from src.domain.InteractionDomain import Interaction
 from src.domain.MessageDomain import Message, MessageRole
-from src.service.geminiService import GeminiBlockedError, GeminiRequestError, GeminiUnavailableError
+from src.service.geminiService import (
+    GeminiBlockedError,
+    GeminiRequestError,
+    GeminiTimeoutError,
+    GeminiUnavailableError,
+)
 from src.service.guardService import BLOCKED_ANSWER
 
 router = APIRouter(prefix="/conversations", tags=["messages"])
@@ -42,6 +47,11 @@ def send_message(
     except GeminiBlockedError:
         # A refusal is a normal answer for the student, so it is saved like any other.
         answer = BLOCKED_ANSWER
+    except GeminiTimeoutError:
+        raise HTTPException(
+            status.HTTP_504_GATEWAY_TIMEOUT,
+            "The answer took too long. Try again or split the question.",
+        )
     except GeminiUnavailableError:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

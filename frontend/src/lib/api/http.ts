@@ -14,13 +14,17 @@ export class ApiError extends Error {
 
 /**
  * Mensagem para o aluno a partir do status do FastAPI. O texto do back
- * (`detail`) não é mostrado: vem em inglês. 503 = nenhum modelo do Gemini
- * respondeu a tempo (sobrecarga, cota); 502 = erro na chamada ao Gemini;
+ * (`detail`) não é mostrado: vem em inglês. 503 = o Gemini disse que está
+ * sobrecarregado ou sem cota; 504 = a resposta demorou demais (o tempo acabou
+ * antes de algum modelo terminar); 502 = erro na chamada ao Gemini;
  * 409 = conversa arquivada; 429 = login bloqueado por senhas erradas.
  */
 async function errorMessage(res: Response): Promise<string> {
   if (res.status === 503) {
     return "O assistente está sobrecarregado agora. Tente de novo em alguns segundos.";
+  }
+  if (res.status === 504) {
+    return "A resposta demorou demais. Tente de novo ou divida a pergunta em partes menores.";
   }
   if (res.status === 429) {
     return "Muitas tentativas com a senha errada. Espere alguns minutos e tente de novo.";
@@ -28,7 +32,7 @@ async function errorMessage(res: Response): Promise<string> {
   if (res.status === 409) {
     return "Esta conversa está arquivada e não recebe novas mensagens.";
   }
-  if (res.status === 502 || res.status === 504) {
+  if (res.status === 502) {
     return "O assistente não conseguiu responder agora. Tente de novo em instantes.";
   }
   if (res.status >= 500) return "O servidor teve um problema ao responder. Tente de novo em instantes.";
