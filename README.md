@@ -166,7 +166,7 @@ As rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`, obti
 | `PATCH` | `/conversations/{id}/archive` 🔒 | Arquiva a conversa |
 | `POST` | `/conversations/{id}/messages` 🔒 | Envia uma pergunta (`content`, até 4000 caracteres) e, opcionalmente, um anexo (`image`: `mime_type` PNG, JPEG, WebP ou `application/pdf` e `data` em base64, até 5 MB), e retorna a resposta do Gemini. A pergunta e a resposta são salvas na conversa; o anexo não é salvo (se a pergunta for só o anexo, fica salvo `[imagem]` ou `[pdf]`) |
 
-Na rota de mensagens: `409` se a conversa está arquivada; `503` se nenhum modelo do Gemini respondeu a tempo (sobrecarga, cota esgotada em todos, tempo esgotado); `502` se a chamada ao Gemini está errada (chave inválida, modelo inexistente). Nesses dois últimos casos nada é salvo, e o detalhe do erro fica só no log do servidor.
+Na rota de mensagens: `409` se a conversa está arquivada; `503` se o Google recusou todos os modelos por sobrecarga ou cota esgotada; `504` se o tempo acabou antes de algum modelo responder (mesmo que outro tenha dado sobrecarga); `502` se a chamada ao Gemini está errada (chave inválida, modelo inexistente). Nesses três casos nada é salvo, e o detalhe do erro fica só no log do servidor.
 
 Cada usuário só acessa as próprias conversas; a conversa de outro usuário retorna `404`.
 
