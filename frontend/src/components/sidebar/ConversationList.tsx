@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { use, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -79,11 +78,12 @@ export function ConversationList({
         {status}
       </p>
 
-      <h2 className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted">
+      <h2 className="px-3 pb-0 text-xs font-medium uppercase tracking-wide text-muted">
         Recentes
       </h2>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* Esmaece as bordas da lista ao rolar; o py-2 deixa os itens em repouso fora do esmaecimento. */}
+      <div className="min-h-0 flex-1 overflow-y-auto py-2 [mask-image:linear-gradient(to_bottom,transparent,black_8px,black_calc(100%-8px),transparent)]">
         {recent.length === 0 ? (
           <p className="px-3 text-sm text-muted">Nenhuma conversa ainda.</p>
         ) : (

@@ -6,22 +6,22 @@
 
 /* ---------- Tokens de design ----------
    Valores reais das cores. Mudar o visual = mudar só este bloco. */
-/* Paleta do LisBOT: branco quente com amarelo no claro, marrom-grafite com
-   amarelo no escuro. */
+/* Paleta do LisBOT: amarelo bem claro no claro, marrom-grafite com amarelo
+   no escuro. Os textos têm contraste de pelo menos 4,5:1 sobre todos os fundos. */
 :root {
-  --bg: #fdfbf5;
-  --surface: #f7f3e8;          /* barra lateral, cartões de código */
-  --surface-strong: #efe9d9;   /* hover */
-  --border: #e9e2cf;
+  --bg: #fff8e1;
+  --surface: #fcf0cb;          /* barra lateral, cartões de código */
+  --surface-strong: #f7e6b3;   /* hover */
+  --border: #efdea6;
   --text: #1f1b12;
-  --text-muted: #736b57;
+  --text-muted: #6b6250;
   --accent: #f5c518;           /* amarelo: cor principal */
   --accent-contrast: #1f1b12;  /* texto/ícone sobre o accent */
   --focus: #a16e0d;            /* anel de foco (o amarelo é claro demais sobre o fundo) */
-  --bubble-user: #fff3c4;
+  --bubble-user: #ffe9a3;
   --code-keyword: #8a5a00;
   --code-box: #2f7fd1;         /* caixa tracejada do pseudocódigo */
-  --danger: #c2410c;
+  --danger: #b23a0a;
   color-scheme: light;
 }
 
@@ -70,6 +70,18 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
+}
+
+/* Entrada suave (sobe um pouco enquanto aparece): animate-[fade-up_...]. */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* Quem prefere menos movimento: sem transições nem animações. */

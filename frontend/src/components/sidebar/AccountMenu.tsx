@@ -20,10 +20,19 @@ export function AccountMenu({
   return (
     <form action={logoutAction} className={compact ? "" : "flex items-center gap-2"}>
       {!compact && (
-        <span className="min-w-0 flex-1 truncate text-sm text-muted" title={current.login}>
-          <span className="sr-only">Conectado como </span>
-          {current.login}
-        </span>
+        <>
+          {/* Inicial do login num círculo, como um avatar. */}
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/25 text-sm font-semibold uppercase text-code-keyword ring-1 ring-accent/40"
+          >
+            {current.login.charAt(0)}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={current.login}>
+            <span className="sr-only">Conectado como </span>
+            {current.login}
+          </span>
+        </>
       )}
       <button type="submit" aria-label="Sair" title="Sair" className={iconButtonStyles("ghost")}>
         <LogOut size={20} />

@@ -17,6 +17,8 @@ import { Welcome } from "./Welcome";
 type Sent = { questionIndex: number; preview: string | null; pdf?: { name: string } };
 type Failed = Sent & { id: number; text: string; image?: File; error: string };
 
+const NO_LOGIN: Promise<string | null> = Promise.resolve(null);
+
 /**
  * Tela de conversa: mensagens + campo de entrada.
  * `conversationId = null` é a tela de "Nova conversa": a conversa só passa a
@@ -27,11 +29,14 @@ export function ChatView({
   conversationId,
   initialMessages,
   imagesEnabled = true,
+  login = NO_LOGIN,
 }: {
   title: string;
   conversationId: number | null;
   initialMessages: Message[];
   imagesEnabled?: boolean;
+  /** Login de quem está usando, para a saudação da tela inicial. */
+  login?: Promise<string | null>;
 }) {
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(() =>
@@ -176,7 +181,7 @@ export function ChatView({
 
       {messages.length === 0 && !sending ? (
         conversationId === null ? (
-          <Welcome onPick={handleSend} disabled={sending} />
+          <Welcome onPick={handleSend} disabled={sending} login={login} />
         ) : (
           <div className="flex h-full items-center justify-center px-8 text-center text-muted">
             Esta conversa ainda não tem mensagens.

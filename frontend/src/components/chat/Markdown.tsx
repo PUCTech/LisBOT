@@ -13,6 +13,10 @@ const components: Components = {
   h1: ({ children }) => <h2 className="text-xl font-semibold">{children}</h2>,
   h2: ({ children }) => <h3 className="text-lg font-semibold">{children}</h3>,
   h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,
+  // Citação (enunciado, trecho do material): barra dourada à esquerda.
+  blockquote: ({ children }) => (
+    <blockquote className="space-y-2 border-l-4 border-accent pl-4 text-muted">{children}</blockquote>
+  ),
   a: ({ href, children }) => (
     <a
       href={href}

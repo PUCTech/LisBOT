@@ -261,7 +261,7 @@ export function ConversationItem({
     <li>
       <div
         className={`group flex items-center rounded-xl transition-colors ${
-          active ? "bg-surface-strong" : "hover:bg-surface-strong"
+          active ? "bg-bg shadow-sm ring-1 ring-border" : "hover:bg-surface-strong"
         } ${pending ? "opacity-60" : ""}`}
       >
         <Link
