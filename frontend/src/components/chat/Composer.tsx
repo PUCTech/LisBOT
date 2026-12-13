@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, FileText, Paperclip, X } from "lucide-react";
 import { ATTACH_ACCEPT, MAX_MESSAGE_LENGTH, PDF_TYPE } from "@/lib/api/limits";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ImageError, looksLikePdf, prepareAttachment } from "@/lib/prepare-image";
 
 const MAX_HEIGHT = 200; // px: depois disso o campo passa a rolar
@@ -53,6 +54,12 @@ export function Composer({
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const canSend = (text.trim().length > 0 || image !== null) && !sending && !preparing;
+  // No celular a frase longa ocupava 3 linhas. No servidor vale a longa (`true`);
+  // o celular troca para a curta logo depois de carregar.
+  const wide = useMediaQuery("(min-width: 640px)", true);
+  const placeholder = wide
+    ? "Pergunte sobre o pseudocódigo ou um algoritmo da aula…"
+    : "Pergunte sobre algoritmos…";
 
   const isPdf = image?.type === PDF_TYPE;
   // Miniatura da imagem anexada; o endereço temporário é liberado ao trocar/sair.
@@ -66,10 +73,23 @@ export function Composer({
     };
   }, [preview]);
 
-  // Cresce com o texto, até MAX_HEIGHT.
+  // Cresce com o texto (ou com a frase de exemplo), até MAX_HEIGHT.
   useEffect(() => {
     if (ref.current) fitHeight(ref.current);
-  }, [text]);
+  }, [text, placeholder]);
+
+  // A fonte (Inter) chega depois da primeira medida: com a fonte provisória a
+  // frase quebra em menos linhas, e o campo ficava cortado, com barra de
+  // rolagem, sem a largura mudar. Mede de novo quando as fontes terminam.
+  useEffect(() => {
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active && ref.current) fitHeight(ref.current);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // A altura também depende da largura: girar o celular, redimensionar a janela
   // ou abrir/fechar a barra lateral muda quantas linhas o texto (ou o
@@ -168,7 +188,8 @@ export function Composer({
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
-      <div className="rounded-3xl border border-border bg-surface p-2 focus-within:ring-2 focus-within:ring-focus">
+      {/* Sombra leve: o campo "flutua" sobre a conversa. No foco, anel dourado suave (como no login). */}
+      <div className="rounded-3xl border border-border bg-surface p-2 shadow-[0_6px_20px_-12px_rgb(0_0_0/0.25)] transition-[border-color,box-shadow] focus-within:border-focus focus-within:ring-4 focus-within:ring-accent/30">
         {image && (
           <div className="flex items-center gap-3 px-2 pb-2 pt-1">
             {preview ? (
@@ -235,7 +256,7 @@ export function Composer({
             value={text}
             maxLength={MAX_MESSAGE_LENGTH}
             aria-label="Mensagem para o LisBOT"
-            placeholder="Pergunte sobre o pseudocódigo ou um algoritmo da aula…"
+            placeholder={placeholder}
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => {
               // Colar um print (Ctrl+V) ou um PDF copiado também anexa o arquivo.
@@ -263,7 +284,7 @@ export function Composer({
             disabled={!canSend}
             aria-label="Enviar mensagem"
             title="Enviar mensagem"
-            className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-contrast transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 md:size-10 ${FOCUS}`}
+            className={`flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-contrast transition hover:brightness-95 disabled:cursor-not-allowed disabled:bg-surface-strong disabled:text-muted disabled:hover:brightness-100 md:size-10 ${FOCUS}`}
           >
             <ArrowUp size={20} aria-hidden="true" />
           </button>

@@ -97,7 +97,7 @@ export function Sidebar({
               id="nova-conversa-link"
               href="/"
               onClick={() => closeMobile()}
-              className="mt-6 flex h-11 items-center gap-2 rounded-xl border border-border bg-bg px-3 text-sm font-medium transition-colors hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:h-10"
+              className="mt-6 flex h-11 items-center gap-2 rounded-xl bg-accent px-3 text-sm font-semibold text-accent-contrast shadow-sm transition hover:brightness-95 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:h-10"
             >
               <Plus size={20} />
               Nova conversa
@@ -116,7 +116,7 @@ export function Sidebar({
                 href="/"
                 aria-label="Nova conversa"
                 title="Nova conversa"
-                className={iconButtonStyles("outlined")}
+                className={iconButtonStyles("accent")}
               >
                 <Plus size={20} />
               </Link>
@@ -132,7 +132,7 @@ export function Sidebar({
           </>
         )}
 
-        <div className="mt-auto flex flex-col gap-2 pt-4">
+        <div className={`mt-auto flex flex-col gap-2 pt-4 ${showFull ? "border-t border-border" : ""}`}>
           <Suspense fallback={null}>
             <AccountMenu user={user} compact={!showFull} />
           </Suspense>

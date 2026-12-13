@@ -5,7 +5,7 @@ import { Logo } from "@/components/ui/Logo";
 export function TypingIndicator() {
   return (
     <div className="flex gap-4" aria-hidden="true">
-      <div className="shrink-0">
+      <div className="hidden shrink-0 sm:block">
         <Logo size={36} />
       </div>
       <div className="flex items-center gap-1.5 pt-1">

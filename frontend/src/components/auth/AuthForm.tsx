@@ -8,7 +8,8 @@ type Mode = "login" | "cadastro";
 
 const COPY = {
   login: {
-    title: "Entrar",
+    title: "Que bom te ver de novo",
+    subtitle: "Entre para continuar seus estudos.",
     submit: "Entrar",
     pending: "Entrando…",
     switchText: "Ainda não tem conta?",
@@ -16,7 +17,8 @@ const COPY = {
     switchHref: "/cadastro",
   },
   cadastro: {
-    title: "Criar conta",
+    title: "Crie sua conta",
+    subtitle: "Leva menos de um minuto.",
     submit: "Criar conta",
     pending: "Criando conta…",
     switchText: "Já tem conta?",
@@ -27,7 +29,7 @@ const COPY = {
 
 // text-base (16px): abaixo disso o iOS dá zoom ao focar no campo.
 const inputClass =
-  "mt-1 h-11 w-full rounded-xl border border-border bg-surface px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[invalid=true]:border-danger";
+  "mt-1.5 h-11 w-full rounded-xl border border-border bg-surface px-3 text-base text-text sm:bg-bg transition-colors placeholder:text-muted hover:border-muted/50 focus-visible:border-focus focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/25 aria-[invalid=true]:border-danger";
 
 export function AuthForm({
   mode,
@@ -42,9 +44,11 @@ export function AuthForm({
   const errorId = useId();
   const hintId = useId();
 
+  // No celular, sem moldura: a largura vai toda para os campos.
   return (
-    <div>
-      <h1 className="text-center text-xl font-semibold">{copy.title}</h1>
+    <div className="sm:rounded-3xl sm:border sm:border-border sm:bg-surface sm:p-8 sm:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.12)]">
+      <h1 className="text-2xl font-semibold">{copy.title}</h1>
+      <p className="mt-1 text-sm text-muted">{copy.subtitle}</p>
 
       <form action={formAction} className="mt-6 flex flex-col gap-4" noValidate>
         <div>
@@ -70,7 +74,7 @@ export function AuthForm({
           />
           {isRegister && (
             <p id={hintId} className="mt-1 text-xs text-muted">
-              De 8 a 20 caracteres: letras minúsculas, números, _ . ou @.
+              De 8 a 20 caracteres: minúsculas, números, _ . ou&nbsp;@
             </p>
           )}
         </div>
@@ -120,13 +124,13 @@ export function AuthForm({
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-xl bg-accent px-5 font-medium text-accent-contrast transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 h-11 rounded-xl bg-accent px-5 font-semibold text-accent-contrast shadow-sm transition hover:brightness-95 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? copy.pending : copy.submit}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-6 border-t border-border pt-5 text-center text-sm text-muted">
         {copy.switchText}{" "}
         <Link
           href={copy.switchHref}
